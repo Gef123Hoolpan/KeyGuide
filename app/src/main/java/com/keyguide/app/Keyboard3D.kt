@@ -36,7 +36,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.layer
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -178,22 +179,23 @@ fun Keyboard3D(
     )
 
     val onKey: (String) -> Unit = { k ->
-        if (phase != 1) return
-        pressedKey = k
-        val expected = if (practiceIndex < keys.size) keys[practiceIndex] else null
-        if (expected != null && k == expected) {
-            flashGood = k
-            practiceIndex++
-            activeKey = k
-            camZoom = 1f
-            vibrate(context)
-            if (practiceIndex >= keys.size) {
-                phase = 2
-                activeKey = null
-                camZoom = 0f
+        if (phase == 1) {
+            pressedKey = k
+            val expected = if (practiceIndex < keys.size) keys[practiceIndex] else null
+            if (expected != null && k == expected) {
+                flashGood = k
+                practiceIndex++
+                activeKey = k
+                camZoom = 1f
+                vibrate(context)
+                if (practiceIndex >= keys.size) {
+                    phase = 2
+                    activeKey = null
+                    camZoom = 0f
+                }
+            } else {
+                flashBad = k
             }
-        } else {
-            flashBad = k
         }
     }
 
