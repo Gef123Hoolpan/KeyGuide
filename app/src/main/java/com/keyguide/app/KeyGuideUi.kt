@@ -1,190 +1,305 @@
 package com.keyguide.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
+object KGColors {
+    val bg = Color(0xFF0E0E15)
+    val card = Color(0xFF1A1A24)
+    val cardLight = Color(0xFF24242F)
+    val accent = Color(0xFF7C5CFF)
+    val accentSoft = Color(0xFF2B2244)
+    val amber = Color(0xFFFFB84D)
+    val white = Color(0xFFFFFFFF)
+    val dim = Color(0xFF9E9EAB)
+    val keyTop = Color(0xFF3D3D4C)
+    val keyFront = Color(0xFF26262F)
+    val keyTopLit = Color(0xFF9C82FF)
+    val keyFrontLit = Color(0xFF5D45D6)
+    val keyTopHold = Color(0xFFFFCE7E)
+    val keyFrontHold = Color(0xFFC98A28)
+    val keyTopDim = Color(0xFF2A2A36)
+    val keyFrontDim = Color(0xFF1D1D26)
+}
+
+enum class KeyTone { Normal, Lit, Hold, Dim }
+
+/** Объёмная клавиша: светлая «шляпка» сверху и тёмная «ножка» снизу. Нажимается с анимацией. */
 @Composable
-fun PillKey(label: String, color: Color, soft: Boolean = false) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (soft) color.copy(alpha = 0.22f) else color.copy(alpha = 0.9f))
-            .border(1.dp, color, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp)
+fun Key3D(
+    label: String,
+    tone: KeyTone = KeyTone.Normal,
+    modifier: Modifier = Modifier,
+    width: Dp = 52.dp
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "key3d"
+    )
+
+    val top = when (tone) {
+        KeyTone.Normal -> KGColors.keyTop
+        KeyTone.Lit -> KGColors.keyTopLit
+        KeyTone.Hold -> KGColors.keyTopHold
+        KeyTone.Dim -> KGColors.keyTopDim
+    }
+    val front = when (tone) {
+        KeyTone.Normal -> KGColors.keyFront
+        KeyTone.Lit -> KGColors.keyFrontLit
+        KeyTone.Hold -> KGColors.keyFrontHold
+        KeyTone.Dim -> KGColors.keyFrontDim
+    }
+    val labelColor = if (tone == KeyTone.Dim) KGColors.dim else KGColors.white
+
+    Column(
+        modifier = modifier
+            .width(width)
+            .scale(scale)
+            .clickable(interactionSource = interaction, indication = null) { }
     ) {
-        Text(
-            label,
-            color = if (soft) color else Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(9.dp)
+                .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                .background(top)
         )
-    }
-}
-
-@Composable
-fun PillSep(symbol: String) {
-    Text(symbol, color = KGColors.dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 3.dp))
-}
-
-@Composable
-fun StepsPills(g: CharGuide) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (KeyData.isSwitched(g)) {
-            PillKey("Alt", KGColors.amber)
-            PillSep("+")
-            PillKey("Shift", KGColors.amber)
-            PillSep("→")
-            PillKey(if (g.layoutName.contains("английск")) "ENG" else "RU", KGColors.amber, soft = true)
-            PillSep("→")
-        }
-        if (g.needShift) {
-            PillKey("Shift", KGColors.amber)
-            PillSep("+")
-        }
-        PillKey(g.keyLabel, KGColors.accent)
-    }
-}
-
-@Composable
-fun RowScope.KeyCapView(cap: KeyCap, state: Int) {
-    val bgc = when (state) {
-        1 -> KGColors.accent
-        2 -> KGColors.amberDim
-        else -> KGColors.key
-    }
-    val border = when (state) {
-        1 -> KGColors.accent
-        2 -> KGColors.amber
-        else -> KGColors.keyBorder
-    }
-    val labelColor = if (state == 0) KGColors.text else Color.White
-    val smallColor = if (state == 0) KGColors.dim else Color(0xFFE0D6FF)
-
-    Box(
-        Modifier
-            .weight(cap.width)
-            .padding(horizontal = 1.5.dp, vertical = 2.dp)
-            .height(40.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(bgc)
-            .border(1.dp, border, RoundedCornerShape(6.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        if (cap.shift != null && cap.label.length == 1 && cap.shift.length == 1) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(cap.shift, fontSize = 9.sp, color = smallColor, fontFamily = FontFamily.Monospace)
-                Text(cap.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = labelColor)
-            }
-        } else {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                .background(front),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
-                cap.label,
-                fontSize = if (cap.label.length > 4) 7.sp else if (cap.label.length > 2) 8.sp else 11.sp,
+                label,
                 color = labelColor,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
         }
     }
 }
 
+/** Пошаговая комбинация: клавиши со стрелками и пояснением под каждой. */
 @Composable
-fun KeyboardLayoutView(g: CharGuide) {
-    val layout = if (g.layoutName.contains("английск")) KeyData.US_LAYOUT else KeyData.RU_LAYOUT
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(KGColors.surface)
-            .border(1.dp, KGColors.keyBorder, RoundedCornerShape(14.dp))
-            .padding(6.dp)
+fun StepsRow(steps: List<KeyStep>) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        layout.forEachIndexed { r, row ->
-            Row(Modifier.fillMaxWidth()) {
-                row.forEachIndexed { c, cap ->
-                    val state = when {
-                        r == g.row && c == g.col -> 1
-                        KeyData.isSwitched(g) && cap.label == "Alt" -> 2
-                        g.needShift && cap.label == "Shift" -> 2
-                        else -> 0
-                    }
-                    KeyCapView(cap, state)
-                }
+        steps.forEachIndexed { i, s ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Key3D(
+                    label = s.label,
+                    tone = if (s.hold) KeyTone.Hold else KeyTone.Lit,
+                    width = (34 + s.label.length * 8).dp
+                )
+                Text(
+                    s.note,
+                    color = KGColors.dim,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp).width(76.dp)
+                )
+            }
+            if (i < steps.lastIndex) {
+                Text(
+                    "→",
+                    color = KGColors.accent,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 14.dp)
+                )
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(KGColors.accent))
-        Text("  нажать   ", color = KGColors.dim, fontSize = 11.sp)
-        Box(Modifier.size(10.dp).clip(CircleShape).background(KGColors.amber))
-        Text("  зажать / переключить", color = KGColors.dim, fontSize = 11.sp)
+}
+
+/** Комбинация для горячих клавиш: Ctrl + C, Win + Shift + S и т. д. */
+@Composable
+fun KeyCombo(keys: List<String>, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = modifier
+    ) {
+        keys.forEachIndexed { i, k ->
+            Key3D(label = k, tone = KeyTone.Lit, width = (30 + k.length * 9).dp)
+            if (i < keys.lastIndex) Text("+", color = KGColors.dim, fontSize = 13.sp)
+        }
+    }
+}
+
+/** Поле поиска с плавной рамкой, кнопкой очистки и подсказкой. */
+@Composable
+fun SearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(KGColors.cardLight)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("🔍", fontSize = 15.sp)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(hint, color = KGColors.dim, fontSize = 15.sp)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(color = KGColors.white, fontSize = 15.sp),
+                cursorBrush = SolidColor(KGColors.accent),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (value.isNotEmpty()) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "✕",
+                color = KGColors.dim,
+                fontSize = 14.sp,
+                modifier = Modifier.clickable { onValueChange("") }
+            )
+        }
+    }
+}
+
+/** Плавное появление элемента при входе на экран, с задержкой по индексу. */
+@Composable
+fun Appear(index: Int = 0, content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(index * 70L)
+        shown = true
+    }
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(tween(300)) + slideInVertically(tween(300)) { it / 4 }
+    ) {
+        content()
+    }
+}
+
+/** Карточка, которая слегка проседает при нажатии. */
+@Composable
+fun PressCard(
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    color: Color = KGColors.card,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "card3d"
+    )
+    Column(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(color)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
+            .scale(scale),
+        content = content
+    )
+}
+
+@Composable
+fun SectionHeader(title: String, subtitle: String? = null) {
+    Column {
+        Text(title, color = KGColors.white, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        if (subtitle != null) {
+            Text(subtitle, color = KGColors.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
+        }
     }
 }
 
 @Composable
-fun GuideContent(ch: String) {
-    val c = ch.firstOrNull() ?: return
-    val g = KeyData.charGuide(c)
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(56.dp).clip(CircleShape).background(KGColors.gradient),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    if (c == ' ') "␣" else c.toString(),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
-            Spacer(Modifier.size(12.dp))
-            Column {
-                Text("Как набрать на клавиатуре ПК", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = KGColors.text)
-                Text(
-                    g?.layoutName ?: "—",
-                    fontSize = 12.sp,
-                    color = KGColors.dim
-                )
-            }
+fun TopRow(title: String, onBack: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(KGColors.cardLight)
+                .clickable(onClick = onBack)
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Text("← Назад", color = KGColors.white, fontSize = 14.sp)
         }
-        Spacer(Modifier.height(16.dp))
-        if (g == null) {
-            Text(
-                "Похоже, этого символа нет на стандартных раскладках US и ЙЦУКЕН. Если это эмодзи — на ПК набирайте его через Win+. (клавиша с точкой).",
-                color = KGColors.dim,
-                fontSize = 14.sp,
-                lineHeight = 20.sp
-            )
-            return
-        }
-        KeyboardLayoutView(g)
-        Spacer(Modifier.height(16.dp))
-        StepsPills(g)
-        Spacer(Modifier.height(12.dp))
-        Text(KeyData.guideExplanation(g), color = KGColors.dim, fontSize = 14.sp, lineHeight = 20.sp)
+        Spacer(Modifier.width(12.dp))
+        Text(title, color = KGColors.white, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val bg = if (selected) KGColors.accent else KGColors.cardLight
+    val fg = if (selected) KGColors.white else KGColors.dim
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(text, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
