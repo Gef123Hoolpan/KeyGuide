@@ -454,6 +454,7 @@ private fun Key3D(
     keyId: String,
     highlight: Boolean,
     pressed: Boolean,
+    held: Boolean,
     green: Boolean,
     red: Boolean,
     enabled: Boolean,
