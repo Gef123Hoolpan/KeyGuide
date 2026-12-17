@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -77,7 +80,7 @@ private val WORD_KEYS: Map<String, String> = mapOf(
 private val KEY_LABELS: Map<String, String> = mapOf(
     "CTRL" to "Ctrl", "ALT" to "Alt", "SHIFT" to "Shift",
     "SPACE" to "Space", "ENTER" to "Enter", "WIN" to "Win",
-    "TAB" to "Tab", "ESC" to "Esc", "CAPS" to "Caps", "FN" to "Fn", "NUM" to "Num",
+    "TAB" to "Tab", "ESC" to "Esc", "CAPS" to "Caps", "FN" to "Fn", "NUM" to "NumLock",
     "BACKSPACE" to "Bksp", "DELETE" to "Del", "INSERT" to "Ins",
     "HOME" to "Home", "END" to "End", "PAGEUP" to "PgUp", "PAGEDOWN" to "PgDn",
     "PRTSC" to "PrtSc", "SCROLL" to "ScrLk", "PAUSE" to "Pause",
@@ -108,45 +111,29 @@ private val TROUBLE: List<String> = listOf(
     "Проверь, что не зажат Caps Lock и что ничто не мешает другим клавишам на клавиатуре."
 )
 
-fun extractKeySequence(steps: Any?): List<String> {
-    val lines: List<String> = when (steps) {
-        null -> emptyList()
-        is List<*> -> steps.map { it.toString() }
-        is Array<*> -> steps.map { it.toString() }
-        else -> listOf(steps.toString())
-    }
+fun extractKeySequence(steps: List<KeyStep>): List<String> {
     val result = mutableListOf<String>()
-    for (line in lines) {
-        val code = Regex("\\d{4}").find(line)
-        if (code != null) {
-            for (ch in code.value) result.add(ch.toString())
+    for (step in steps) {
+        val label = step.label.trim()
+        // Alt-коды и Unicode-коды Word вводятся посимвольно.
+        if (Regex("[0-9A-Fa-f]{4}").matches(label)) {
+            label.forEach { result.add(it.toString().uppercase(Locale.ROOT)) }
             continue
         }
-        for (m in Regex("[A-Za-zА-Яа-яЁё0-9]+").findAll(line)) {
-            val t = m.value.lowercase(Locale.ROOT)
-            val word = WORD_KEYS[t]
-            if (word != null) {
-                result.add(word)
-                continue
-            }
-            if (t.length == 1) {
-                val c = t[0]
-                if (c in '0'..'9') {
-                    result.add(c.toString())
-                    continue
-                }
-                val rus = RUS_TO_LAT[t]
-                if (rus != null) {
-                    result.add(rus)
-                    continue
-                }
-                if (c in 'a'..'z') {
-                    result.add(t.uppercase(Locale.ROOT))
-                }
-            }
+        val key = when (label.lowercase(Locale.ROOT)) {
+            "num", "numlock" -> "NUM"
+            "alt" -> "ALT"
+            "shift" -> "SHIFT"
+            "ctrl", "control" -> "CTRL"
+            "x" -> "X"
+            "space", "пробел" -> "SPACE"
+            "enter" -> "ENTER"
+            else -> label.uppercase(Locale.ROOT)
         }
+        result.add(key)
     }
-    return result.distinct()
+    // Не удаляем повторы: например, Alt+0017 требует нажать обе единицы.
+    return result
 }
 
 private fun vibrate(context: Context) {
@@ -252,6 +239,15 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
             modifier = Modifier.padding(top = 14.dp)
         )
 
+        if (keys == listOf("SHIFT", "2")) {
+            Text(
+                "Сначала включи английский язык: нажми Win + Пробел и выбери ENG. Потом зажми Shift и нажми 2.",
+                color = KGColors.amber,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
         if (flashRed != null) {
             Text(
                 "Не та клавиша — жди синюю подсветку и жми её",
@@ -263,17 +259,30 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
 
         Spacer(Modifier.height(14.dp))
 
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFF202A37), Color(0xFF101720))))
                 .padding(8.dp)
         ) {
-            Column(
-                Modifier.horizontalScroll(rememberScrollState()).width(1120.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            // Масштабируем всю клавиатуру целиком под ширину телефона, не обрезая блоки.
+            val keyboardScale = (maxWidth / 1120.dp).coerceAtMost(1f)
+            Box(
+                Modifier
+                    .width(1120.dp * keyboardScale)
+                    .height(306.dp * keyboardScale)
             ) {
+                Column(
+                    Modifier
+                        .width(1120.dp)
+                        .graphicsLayer(
+                            scaleX = keyboardScale,
+                            scaleY = keyboardScale,
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                 KEY_ROWS.forEach { rowKeys ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -307,6 +316,7 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
                         }
                     }
                 }
+            }
             }
         }
 
