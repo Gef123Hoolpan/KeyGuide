@@ -24,9 +24,12 @@ import androidx.compose.ui.unit.sp
 fun SymbolsScreen(
     query: String,
     onQueryChange: (String) -> Unit,
+    initialSymbol: String? = null,
     onBack: () -> Unit
 ) {
-    var selected by remember { mutableStateOf<SymbolItem?>(null) }
+    var selected by remember(initialSymbol) {
+        mutableStateOf(initialSymbol?.let { value -> KGRepo.symbols.firstOrNull { it.char == value } })
+    }
     val sel = selected
     if (sel != null) {
         SymbolDetail(symbol = sel, onBack = { selected = null })
@@ -85,14 +88,12 @@ fun SymbolsScreen(
                             }
                             Column(Modifier.padding(start = 12.dp)) {
                                 Text(s.name, color = KGColors.white, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                if (s.keywords.isNotEmpty()) {
-                                    Text(
-                                        s.keywords.take(3).joinToString(" · "),
-                                        color = KGColors.dim,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(top = 3.dp)
-                                    )
-                                }
+                                Text(
+                                    "Нажми, чтобы увидеть способ ввода",
+                                    color = KGColors.dim,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(top = 3.dp)
+                                )
                             }
                         }
                     }

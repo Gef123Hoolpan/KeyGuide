@@ -94,13 +94,58 @@ private val KEY_LABELS: Map<String, String> = mapOf(
 
 // Полная раскладка: F-ряд, основной блок, навигация, стрелки и NumPad.
 private val KEY_ROWS: List<List<String>> = listOf(
-    listOf("ESC", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "PRTSC", "SCROLL", "PAUSE"),
-    listOf("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BACKSPACE", "GAP", "INSERT", "HOME", "PAGEUP", "GAP", "NUM", "NUMDIV", "NUMMUL", "NUMSUB"),
-    listOf("TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\", "GAP", "DELETE", "END", "PAGEDOWN", "GAP", "NUM7", "NUM8", "NUM9", "NUMADD"),
-    listOf("CAPS", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "ENTER", "GAP", "NUM4", "NUM5", "NUM6", "NUMADD"),
-    listOf("SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SHIFT_R", "GAP", "UP", "GAP", "NUM1", "NUM2", "NUM3", "NUMENTER"),
-    listOf("CTRL", "WIN", "ALT", "SPACE", "ALTGR", "MENU", "CTRL_R", "GAP", "LEFT", "DOWN", "RIGHT", "GAP", "NUM0", "NUMDOT")
+    listOf("ESC", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"),
+    listOf("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BACKSPACE"),
+    listOf("TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\"),
+    listOf("CAPS", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "ENTER"),
+    listOf("SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SHIFT_R"),
+    listOf("CTRL", "WIN", "ALT", "SPACE", "ALTGR", "MENU", "CTRL_R")
 )
+
+private val NAV_ROWS: List<List<String>> = listOf(
+    listOf("PRTSC", "SCROLL", "PAUSE"),
+    listOf("INSERT", "HOME", "PAGEUP"),
+    listOf("DELETE", "END", "PAGEDOWN"),
+    listOf("UP"),
+    listOf("LEFT", "DOWN", "RIGHT")
+)
+
+private val NUM_ROWS: List<List<String>> = listOf(
+    listOf("NUM", "NUMDIV", "NUMMUL", "NUMSUB"),
+    listOf("NUM7", "NUM8", "NUM9", "NUMADD"),
+    listOf("NUM4", "NUM5", "NUM6"),
+    listOf("NUM1", "NUM2", "NUM3", "NUMENTER"),
+    listOf("NUM0", "NUMDOT")
+)
+
+@Composable
+private fun BoardKey(
+    key: String,
+    actions: List<KeyStep>,
+    phase: Int,
+    demoIndex: Int,
+    practiceIndex: Int,
+    pressedKeys: Set<String>,
+    heldKeys: Set<String>,
+    flashGreen: String?,
+    flashRed: String?,
+    onKey: (String) -> Unit,
+    modifier: Modifier
+) {
+    val target = (phase == 0 && demoIndex < actions.size && actions[demoIndex].label == key) ||
+        (phase == 1 && practiceIndex < actions.size && actions[practiceIndex].label == key)
+    Key3D(
+        modifier = modifier,
+        keyId = key,
+        highlight = target,
+        pressed = key in pressedKeys,
+        held = key in heldKeys,
+        green = flashGreen == key,
+        red = flashRed == key,
+        enabled = phase == 1,
+        onClick = { onKey(key) }
+    )
+}
 
 private val TROUBLE: List<String> = listOf(
     "Раскладка должна быть английской (EN). Проверь индикатор языка возле часов.",
@@ -165,6 +210,21 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
                     "ctrl", "control" -> "CTRL"
                     "space", "пробел" -> "SPACE"
                     "enter" -> "ENTER"
+                    "delete", "del" -> "DELETE"
+                    "page up", "pgup", "pageup" -> "PAGEUP"
+                    "page down", "pgdn", "pagedown" -> "PAGEDOWN"
+                    "home" -> "HOME"
+                    "end" -> "END"
+                    "insert", "ins" -> "INSERT"
+                    "print screen", "prtsc", "prtscr" -> "PRTSC"
+                    "scroll lock", "scroll" -> "SCROLL"
+                    "pause", "break" -> "PAUSE"
+                    "left" -> "LEFT"
+                    "right" -> "RIGHT"
+                    "up", "arrowup", "arrow up" -> "UP"
+                    "down", "arrowdown", "arrow down" -> "DOWN"
+                    "arrowleft", "arrow left" -> "LEFT"
+                    "arrowright", "arrow right" -> "RIGHT"
                     else -> label.uppercase(Locale.ROOT)
                 }
                 listOf(step.copy(label = id))
@@ -275,29 +335,46 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 14.dp)
         )
+        val currentAction = when (phase) {
+            0 -> actions.getOrNull(demoIndex)
+            1 -> actions.getOrNull(practiceIndex)
+            else -> null
+        }
+        currentAction?.let { action ->
+            val shownKey = KEY_LABELS[action.label] ?: action.label
+            Text(
+                if (action.hold) "Зажми и держи: $shownKey" else "Следующее нажатие: $shownKey",
+                color = KGColors.accent,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 5.dp)
+            )
+        }
 
         val needsEnglish = steps.any { it.note.contains("английской", ignoreCase = true) }
         val needsRussian = steps.any { it.note.contains("русской", ignoreCase = true) }
-        if (needsEnglish || needsRussian) {
-            PressCard(
-                onClick = null,
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                color = KGColors.accentSoft
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        if (needsEnglish) "РАСКЛАДКА: EN — АНГЛИЙСКАЯ" else "РАСКЛАДКА: RU — РУССКАЯ",
-                        color = KGColors.white,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Переключить на компьютере: нажми Win + Пробел и выбери нужный язык.",
-                        color = KGColors.amber,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
+        PressCard(
+            onClick = null,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            color = KGColors.accentSoft
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(
+                    when {
+                        needsEnglish -> "НУЖЕН АНГЛИЙСКИЙ ЯЗЫК · EN"
+                        needsRussian -> "НУЖЕН РУССКИЙ ЯЗЫК · RU"
+                        else -> "ПЕРЕКЛЮЧЕНИЕ ЯЗЫКА · RU / EN"
+                    },
+                    color = KGColors.white,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "На компьютере нажми Win + Пробел и выбери EN или RU. Подписи на клавишах показывают оба варианта.",
+                    color = KGColors.amber,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
 
@@ -311,58 +388,75 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(14.dp))
 
-        BoxWithConstraints(
+        Column(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFF202A37), Color(0xFF101720))))
-                .padding(8.dp)
+                .padding(7.dp)
+                .graphicsLayer {
+                    rotationX = 7f
+                    cameraDistance = 1800f
+                },
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            val keyboardScale = (maxWidth / 1120.dp).coerceAtMost(1f)
-            Box(
-                Modifier
-                    .width(1120.dp * keyboardScale)
-                    .height(306.dp * keyboardScale)
-            ) {
-                Column(
-                    Modifier
-                        .width(1120.dp)
-                        .graphicsLayer(
-                            scaleX = keyboardScale,
-                            scaleY = keyboardScale,
-                            transformOrigin = TransformOrigin(0f, 0f)
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+            KEY_ROWS.forEach { rowKeys ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    KEY_ROWS.forEach { rowKeys ->
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            rowKeys.forEach { key ->
-                                val weight = when (key) {
-                                    "SPACE" -> 4.0f
-                                    "SHIFT", "SHIFT_R" -> 1.7f
-                                    "CTRL", "CTRL_R", "ENTER", "BACKSPACE", "DELETE" -> 1.35f
-                                    "TAB", "CAPS" -> 1.5f
-                                    "GAP" -> 0.35f
-                                    else -> 1f
-                                }
-                                if (key == "GAP") {
-                                    Spacer(Modifier.weight(weight).height(45.dp))
+                    rowKeys.forEach { key ->
+                        val weight = when (key) {
+                            "SPACE" -> 3.2f
+                            "BACKSPACE", "ENTER" -> 1.7f
+                            "SHIFT", "SHIFT_R" -> 1.6f
+                            "TAB", "CAPS" -> 1.35f
+                            "CTRL", "CTRL_R", "ALT", "ALTGR" -> 1.15f
+                            else -> 1f
+                        }
+                        BoardKey(
+                            key, actions, phase, demoIndex, practiceIndex,
+                            pressedKeys, heldKeys, flashGreen, flashRed, onKey,
+                            Modifier.weight(weight).height(43.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    NAV_ROWS.forEach { rowKeys ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
+                            repeat(3) { index ->
+                                val key = rowKeys.getOrNull(index)
+                                if (key == null) {
+                                    Spacer(Modifier.weight(1f).height(43.dp))
                                 } else {
-                                    val target = phase == 0 && demoIndex < actions.size && actions[demoIndex].label == key ||
-                                        phase == 1 && practiceIndex < actions.size && actions[practiceIndex].label == key
-                                    Key3D(
-                                        modifier = Modifier.weight(weight),
-                                        keyId = key,
-                                        highlight = target,
-                                        pressed = key in pressedKeys,
-                                        held = key in heldKeys,
-                                        green = flashGreen == key,
-                                        red = flashRed == key,
-                                        enabled = phase == 1,
-                                        onClick = { onKey(key) }
+                                    BoardKey(
+                                        key, actions, phase, demoIndex, practiceIndex,
+                                        pressedKeys, heldKeys, flashGreen, flashRed, onKey,
+                                        Modifier.weight(1f).height(43.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Column(Modifier.weight(4f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    NUM_ROWS.forEach { rowKeys ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
+                            repeat(4) { index ->
+                                val key = rowKeys.getOrNull(index)
+                                if (key == null) {
+                                    Spacer(Modifier.weight(1f).height(43.dp))
+                                } else {
+                                    BoardKey(
+                                        key, actions, phase, demoIndex, practiceIndex,
+                                        pressedKeys, heldKeys, flashGreen, flashRed, onKey,
+                                        Modifier.weight(1f).height(43.dp)
                                     )
                                 }
                             }
@@ -473,7 +567,11 @@ private fun Key3D(
     Column(
         modifier
             .scale(scale)
-            .shadow(if (pressed) 2.dp else 8.dp, RoundedCornerShape(9.dp))
+            .shadow(if (pressed) 1.dp else 10.dp, RoundedCornerShape(9.dp))
+            .graphicsLayer {
+                translationY = if (pressed) 4.dp.toPx() else 0f
+                cameraDistance = 1400f
+            }
             .clip(RoundedCornerShape(9.dp))
             .background(if (held) Color(0xFF345D82) else Color(0xFF171E29))
             .clickable(enabled = enabled) { onClick() }
