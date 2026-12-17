@@ -32,7 +32,6 @@ fun KGApp() {
         KGScreen.Symbols -> SymbolsScreen(
             query = query,
             onQueryChange = { query = it },
-            onSymbol = { },
             onBack = { screen = KGScreen.Home; query = "" }
         )
         KGScreen.Hotkeys -> HotkeysScreen(
@@ -40,6 +39,9 @@ fun KGApp() {
             onQueryChange = { query = it },
             onBack = { screen = KGScreen.Home; query = "" }
         )
-        KGScreen.Scanner -> ScannerScreen(onBack = { screen = KGScreen.Home; query = "" })
+        KGScreen.Scanner -> ScannerScreen(
+            onSymbol = { },
+            onBack = { screen = KGScreen.Home; query = "" }
+        )
     }
 }
