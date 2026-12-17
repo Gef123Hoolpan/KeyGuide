@@ -4,7 +4,8 @@ import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,8 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -41,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-/** Точка клавиши на схеме (для расчёта положения при камере). */
+/** Точка клавиши на схеме (доля 0..1 по строке), для расчёта положения камеры. */
 private data class KeyPos(val cx: Float, val cy: Float, val w: Float)
 
 /** Раскладка клавиатуры (английские подписи, как на реальной ПК-клавиатуре). */
@@ -63,19 +66,17 @@ private val KEY_LABEL: Map<String, String> = mapOf(
     "TAB" to "Tab", "ESC" to "Esc", "CAPS" to "Caps", "FN" to "Fn", "NUM" to "Num"
 )
 
-private val LAYOUT_NAME: Map<String, String> = mapOf(
-    "Английская" to "Английская",
-    "Русская" to "Русская",
-    "Любая" to "Любая"
-)
-
-/** Вычисляем позиции клавиш (доля 0..1 по строке), чтобы камера могла centers на нужную. */
+/** Вычисляем позиции клавиш (доля 0..1 по строке), чтобы камера могла центрироваться на нужной. */
 private fun keyPositions(): Map<String, KeyPos> {
     val pos = mutableMapOf<String, KeyPos>()
     var cy = 0f
     val rowGap = 0.22f
     for (row in KEY_ROWS) {
-        val total = row.sumOf { KEY_W[it] ?: 1f } + (row.size - 1) * rowGap
+        var total = 0f
+        for (k in row) {
+            total += KEY_W[k] ?: 1f
+        }
+        total += (row.size - 1) * rowGap
         var cx = 0f
         for (k in row) {
             val w = KEY_W[k] ?: 1f
@@ -110,7 +111,7 @@ fun Keyboard3D(
     val context = LocalContext.current
     val positions = remember { keyPositions() }
 
-    // Фазы: 0 — показ (камера+hightlight), 1 — практика пользователя, 2 — готово, 3 — ошибка/нет клавиш
+    // Фазы: 0 — показ (камера+подсветка), 1 — практика пользователя, 2 — готово, 3 — нет клавиш
     var phase by remember { mutableStateOf(0) }
     var demoIndex by remember { mutableStateOf(0) }
     var practiceIndex by remember { mutableStateOf(0) }
@@ -177,7 +178,7 @@ fun Keyboard3D(
     )
 
     val onKey: (String) -> Unit = { k ->
-        if (phase != 1) return@onKey
+        if (phase != 1) return
         pressedKey = k
         val expected = if (practiceIndex < keys.size) keys[practiceIndex] else null
         if (expected != null && k == expected) {
@@ -306,7 +307,7 @@ fun Keyboard3D(
                 color = KGColors.dim,
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 8.dp, top = 4.dp)
+                modifier = Modifier.padding(start = 8.dp, top = 4.dp, end = 8.dp)
             )
         }
 
@@ -381,7 +382,7 @@ fun LayoutHintChip(layout: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, top = 8.dp),
+            .padding(start = 4.dp, top = 8.dp, end = 4.dp),
         horizontalArrangement = Arrangement.Center
     ) {
         Text(
