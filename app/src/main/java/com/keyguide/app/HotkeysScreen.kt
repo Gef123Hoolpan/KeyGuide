@@ -1,17 +1,32 @@
 package com.keyguide.app
 
-import androidx.compose.animation.core.animateFloatAsState
+import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -22,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +46,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,497 +55,512 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
+private val HKAccent = Color(0xFF7C5CFF)
+private val HKOk = Color(0xFF3DDC84)
+private val HKBad = Color(0xFFFF5A6E)
+private val HKBg = Color(0xFF111116)
+private val HKKeyEdge = Color(0xFF14141C)
+private val HKDim = Color(0xFF9E9EAB)
+private val HKWhite = Color(0xFFFFFFFF)
+
+private val HKModifiers = setOf("CTRL", "SHIFT", "ALT", "WIN")
+
+private val HKRu = mapOf(
+    "Q" to "Й", "W" to "Ц", "E" to "У", "R" to "К", "T" to "Е",
+    "Y" to "Н", "U" to "Г", "I" to "Ш", "O" to "Щ", "P" to "З",
+    "A" to "Ф", "S" to "Ы", "D" to "В", "F" to "А", "G" to "П",
+    "H" to "Р", "J" to "О", "K" to "Л", "L" to "Д", "Z" to "Я",
+    "X" to "Ч", "C" to "С", "V" to "М", "B" to "И", "N" to "Т", "M" to "Ь"
+)
+
+private val HKRows = listOf(
+    (1..12).map { "F$it" },
+    "1234567890".map { it.toString() },
+    "QWERTYUIOP".map { it.toString() },
+    "ASDFGHJKL".map { it.toString() },
+    "ZXCVBNM".map { it.toString() },
+    listOf("ESC", "TAB", "DEL", "BACKSPACE", "ENTER", "PRTSC"),
+    listOf("CTRL", "WIN", "ALT", "SPACE", "SHIFT")
+)
+
+private val HKWeights = mapOf("CTRL" to 1.15f, "SHIFT" to 1.4f, "SPACE" to 2.6f)
+
+private data class HKBoardReq(val title: String, val steps: List<List<String>>, val aside: List<String>)
+
+private enum class HKKeyState { Idle, Next, Held, Good, Bad }
+
+private fun hkMapKey(raw: String): String? {
+    val k = raw.trim().uppercase()
+    if (k.isEmpty()) return null
+    if (k.length == 1) {
+        val c = k[0]
+        if (c in '0'..'9') return c.toString()
+        if (c in 'A'..'Z') return c.toString()
+        return null
+    }
+    if (k.length == 2 && k[0] == 'F' && k[1] in '1'..'9') return k
+    if (k.length == 3 && k[0] == 'F' && k[1] == '1' && k[2] in '0'..'2') return k
+    return when (k) {
+        "CTRL", "CONTROL" -> "CTRL"
+        "SHIFT", "ШИФТ" -> "SHIFT"
+        "ALT", "АЛЬТ", "ALTGR", "ALT GR" -> "ALT"
+        "WIN", "WINDOWS", "WINKEY", "CMD", "COMMAND" -> "WIN"
+        "SPACE", "ПРОБЕЛ" -> "SPACE"
+        "ENTER", "ЭНТЕР", "RETURN", "INTRO" -> "ENTER"
+        "TAB", "ТАБ" -> "TAB"
+        "ESC", "ESCAPE" -> "ESC"
+        "DEL", "DELETE", "ДЕЛ" -> "DEL"
+        "BACKSPACE", "BKSP", "БЭКСПЕЙС" -> "BACKSPACE"
+        "PRTSC", "PRTSCR", "PRTSCN", "PRINTSCREEN", "PRINT SCREEN", "ПРИНТСКРИН" -> "PRTSC"
+        else -> null
+    }
+}
+
+private fun hkBuildSteps(keys: List<String>): HKBoardReq? {
+    val mapped = mutableListOf<String>()
+    val aside = mutableListOf<String>()
+    for (k in keys) {
+        val m = hkMapKey(k)
+        if (m == null) {
+            if (k !in aside) aside.add(k)
+        } else if (m !in mapped) {
+            mapped.add(m)
+        }
+    }
+    if (mapped.isEmpty()) return null
+    val mods = mapped.filter { it in HKModifiers }
+    val rest = mapped.filter { it !in HKModifiers }
+    val steps = mutableListOf<List<String>>()
+    if (mods.isNotEmpty()) steps.add(mods)
+    if (rest.isNotEmpty()) steps.add(mods + rest)
+    return HKBoardReq("Подсказка", steps, aside)
+}
+
+private fun hkLabel(id: String): String = when (id) {
+    "SPACE" -> "Space"
+    "ENTER" -> "Enter"
+    "TAB" -> "Tab"
+    "ESC" -> "Esc"
+    "DEL" -> "Del"
+    "BACKSPACE" -> "Bksp"
+    "PRTSC" -> "PrtSc"
+    "CTRL" -> "Ctrl"
+    "WIN" -> "Win"
+    "ALT" -> "Alt"
+    "SHIFT" -> "Shift"
+    else -> id
+}
+
+private fun hkSub(id: String): String? = when (id) {
+    "SPACE" -> "Пробел"
+    "ENTER" -> "Энтер"
+    "TAB" -> "Таб"
+    else -> if (id.length == 1 && id[0] in 'A'..'Z') HKRu[id] else null
+}
+
+private fun hkStepMsg(req: HKBoardReq, s: Int): String {
+    val step = req.steps[s]
+    val mods = step.filter { it in HKModifiers }
+    val rest = step.filter { it !in HKModifiers }
+    return if (rest.isEmpty()) {
+        "Удерживай: " + mods.joinToString(" + ") { hkLabel(it) }
+    } else {
+        val base = "Нажми: " + rest.joinToString(" + ") { hkLabel(it) }
+        if (mods.isNotEmpty()) "$base (не отпуская " + mods.joinToString(" + ") { hkLabel(it) } + ")" else base
+    }
+}
+
+@Composable
+private fun HKKey3D(
+    label: String,
+    sub: String?,
+    small: Boolean,
+    state: HKKeyState,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(7.dp)
+    var pressed by remember { mutableStateOf(false) }
+    val pressedDown = pressed || state == HKKeyState.Held
+    val trans = rememberInfiniteTransition(label = "kp")
+    val pulse by trans.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing)),
+        label = "pp"
+    )
+    val currentOnClick by rememberUpdatedState(onClick)
+
+    val faceTop: Color
+    val faceBottom: Color
+    when (state) {
+        HKKeyState.Idle -> { faceTop = Color(0xFF3A3A4A); faceBottom = Color(0xFF24242E) }
+        HKKeyState.Next -> { faceTop = HKAccent; faceBottom = HKAccent.copy(alpha = 0.6f) }
+        HKKeyState.Held, HKKeyState.Good -> { faceTop = HKOk; faceBottom = Color(0xFF1F9E5C) }
+        HKKeyState.Bad -> { faceTop = HKBad; faceBottom = Color(0xFFB3273A) }
+    }
+
+    val borderMod = if (state == HKKeyState.Next) {
+        Modifier.border(2.dp, HKWhite.copy(alpha = 0.3f + 0.4f * pulse), shape)
+    } else Modifier
+
+    Box(
+        modifier
+            .then(borderMod)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    pressed = true
+                    try {
+                        awaitRelease()
+                    } finally {
+                        pressed = false
+                    }
+                    currentOnClick()
+                })
+            }
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .offset(y = 3.dp)
+                .clip(shape)
+                .background(HKKeyEdge)
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .offset(y = if (pressedDown) 1.dp else 0.dp)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(faceTop, faceBottom)))
+        )
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                label,
+                color = HKWhite,
+                fontSize = if (small) 8.sp else 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            if (sub != null) {
+                Text(sub, color = HKWhite.copy(alpha = 0.6f), fontSize = 7.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HKTrainer(req: HKBoardReq, onClose: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    var phase by remember { mutableStateOf(0) }
+    var animStep by remember { mutableStateOf(0) }
+    var animKey by remember { mutableStateOf(-1) }
+    var trainStep by remember { mutableStateOf(0) }
+    var trainPressed by remember { mutableStateOf(setOf<String>()) }
+    var mistakes by remember { mutableStateOf(0) }
+    var lastWrong by remember { mutableStateOf<String?>(null) }
+    var wrongTick by remember { mutableStateOf(0) }
+    var wrongFlash by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
+    var runTick by remember { mutableStateOf(0) }
+
+    val posMap = remember(req) {
+        buildMap {
+            req.steps.forEachIndexed { s, step ->
+                step.forEachIndexed { k, id -> put(id, s to k) }
+            }
+        }
+    }
+
+    LaunchedEffect(req, runTick) {
+        phase = 0
+        animStep = 0
+        animKey = -1
+        trainStep = 0
+        trainPressed = emptySet()
+        mistakes = 0
+        lastWrong = null
+        for (s in req.steps.indices) {
+            animStep = s
+            for (k in req.steps[s].indices) {
+                animKey = k
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                delay(620)
+            }
+            delay(420)
+        }
+        phase = 1
+    }
+
+    LaunchedEffect(wrongTick) {
+        if (wrongTick > 0) {
+            wrongFlash = true
+            delay(380)
+            wrongFlash = false
+            lastWrong = null
+        }
+    }
+
+    fun press(id: String) {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (phase != 1) return
+        val step = req.steps[trainStep]
+        if (id in step && id !in trainPressed) {
+            trainPressed = trainPressed + id
+            if (step.all { it in trainPressed }) {
+                if (trainStep == req.steps.size - 1) phase = 2
+                else {
+                    trainStep += 1
+                    trainPressed = emptySet()
+                }
+            }
+        } else if (id !in step) {
+            mistakes += 1
+            lastWrong = id
+            wrongTick += 1
+        }
+    }
+
+    fun stateOf(id: String): HKKeyState {
+        val pos = posMap[id] ?: return HKKeyState.Idle
+        if (phase == 0) {
+            return when {
+                pos.first < animStep -> HKKeyState.Held
+                pos.first == animStep -> when {
+                    pos.second < animKey -> HKKeyState.Held
+                    pos.second == animKey -> HKKeyState.Good
+                    else -> HKKeyState.Idle
+                }
+                else -> HKKeyState.Idle
+            }
+        }
+        if (phase == 1) {
+            val step = req.steps[trainStep]
+            return when {
+                id in step && id in trainPressed -> HKKeyState.Good
+                id in step -> HKKeyState.Next
+                id == lastWrong -> HKKeyState.Bad
+                else -> HKKeyState.Idle
+            }
+        }
+        return HKKeyState.Idle
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(HKBg)
+            .statusBarsPadding()
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onClose) { Text("К списку", color = HKAccent) }
+            Spacer(Modifier.width(8.dp))
+            Text("3D-клавиатура", fontSize = 20.sp, color = HKWhite)
+        }
+
+        Text(
+            when (phase) {
+                0 -> "Анимация · шаг ${animStep + 1} из ${req.steps.size} · ${hkStepMsg(req, animStep)}"
+                1 -> "Тренировка · шаг ${trainStep + 1} из ${req.steps.size} · промахов: $mistakes · ${hkStepMsg(req, trainStep)}"
+                else -> "Готово! Повтори на настоящей клавиатуре"
+            },
+            color = if (phase == 2) HKOk else HKDim,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        )
+
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .padding(10.dp)
+                    .graphicsLayer {
+                        rotationX = 16f
+                        cameraDistance = 2000f
+                    }
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF0D0D13))
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                HKRows.forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        row.forEach { id ->
+                            val isF = id.length > 1 && id[0] == 'F'
+                            HKKey3D(
+                                label = hkLabel(id),
+                                sub = hkSub(id),
+                                small = isF,
+                                state = stateOf(id),
+                                modifier = Modifier
+                                    .weight(HKWeights[id] ?: 1f)
+                                    .height(if (isF) 22.dp else 34.dp),
+                                onClick = { press(id) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (req.aside.isNotEmpty()) {
+            Text(
+                "Также задействовано: ${req.aside.joinToString(", ")}",
+                color = HKDim,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = { runTick++ }, modifier = Modifier.weight(1f)) { Text("Заново") }
+            OutlinedButton(onClick = { showHelp = true }, modifier = Modifier.weight(1f)) { Text("Не получилось?") }
+            Button(onClick = onClose, modifier = Modifier.weight(1f)) { Text("Готово") }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text("Не набирается?") },
+            text = {
+                Column {
+                    listOf(
+                        "Проверь раскладку: должен быть английский (EN), иначе выйдут русские буквы.",
+                        "Модификаторы (Ctrl, Shift, Alt) держи зажатыми до нажатия последней клавиши.",
+                        "Цифры справа не работают? Включи NumLock.",
+                        "На ноутбуке F-клавиши иногда требуют Fn — зажми Fn вместе с ними.",
+                        "Если символ не появляется, его перехватывает программа: попробуй набрать в Блокноте."
+                    ).forEachIndexed { i, t ->
+                        Text("${i + 1}. $t", fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHelp = false }) { Text("Понятно") }
+            }
+        )
+    }
+}
+
 @Composable
 fun HotkeysScreen(
     query: String,
     onQueryChange: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
     var category by remember { mutableStateOf("Все") }
-    var showCombo by remember { mutableStateOf<String?>(null) }
+    var board by remember { mutableStateOf<HKBoardReq?>(null) }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(KGColors.bg)
-                .statusBarsPadding()
-        ) {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                Appear(0) { TopRow("Горячие клавиши", onBack) }
-                Appear(1) {
-                    SearchBar(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        hint = "Например: скриншот",
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
-                }
-                Appear(2) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(top = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        KGRepo.categories.forEach { c ->
-                            Chip(text = c, selected = c == category, onClick = { category = c })
-                        }
-                    }
-                }
-            }
-
-            val list = KGRepo.searchHotkeys(query, category)
-            if (list.isEmpty()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Ничего не нашлось", color = KGColors.white, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Попробуй другое слово: «скриншот», «копировать», «папка»",
-                        color = KGColors.dim,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-            } else {
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(list) { hk ->
-                        PressCard(onClick = { showCombo = hk.keys }) {
-                            Column(Modifier.padding(14.dp)) {
-                                KeyCombo(hk.keys)
-                                Text(
-                                    hk.title,
-                                    color = KGColors.white,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(top = 10.dp)
-                                )
-                                Text(
-                                    hk.desc,
-                                    color = KGColors.dim,
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-                                if (hk.keywords.isNotEmpty()) {
-                                    Text(
-                                        hk.keywords.joinToString(" · "),
-                                        color = KGColors.dim,
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.padding(top = 6.dp)
-                                    )
-                                }
-                                Text(
-                                    "Нажми — покажу на клавиатуре",
-                                    color = Color(0xFF7C5CFF),
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.padding(top = 8.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        showCombo?.let { keys ->
-            HkCombo3D(keys = keys, onDismiss = { showCombo = null })
-        }
-    }
-}
-
-// ---------- 3D-клавиатура для горячих клавиш (самодостаточная, конфликтов нет) ----------
-
-private data class HkStep(val action: String, val key: String?)
-
-private data class HkCap(val label: String, val w: Float = 1f)
-
-private val HkAccent = Color(0xFF7C5CFF)
-private val HkOk = Color(0xFF4CD97B)
-private val HkBad = Color(0xFFFF5A6E)
-private val HkKeyTop = Color(0xFF2E2E3A)
-private val HkKeyBottom = Color(0xFF1E1E28)
-private val HkKeySide = Color(0xFF14141C)
-private val HkTextDim = Color(0xFF9E9EAB)
-
-private val HkRu = mapOf(
-    "Q" to "Й", "W" to "Ц", "E" to "У", "R" to "К", "T" to "Е", "Y" to "Н",
-    "U" to "Г", "I" to "Ш", "O" to "Щ", "P" to "З", "A" to "Ф", "S" to "Ы",
-    "D" to "В", "F" to "А", "G" to "П", "H" to "Р", "J" to "О", "K" to "Л",
-    "L" to "Д", "Z" to "Я", "X" to "Ч", "C" to "С", "V" to "М", "B" to "И",
-    "N" to "Т", "M" to "Ь"
-)
-
-private val HkRows: List<List<HkCap>> = listOf(
-    listOf(
-        HkCap("Esc", 1.4f),
-        HkCap("F1"), HkCap("F2"), HkCap("F3"), HkCap("F4"),
-        HkCap("F5"), HkCap("F6"), HkCap("F7"), HkCap("F8"),
-        HkCap("F9"), HkCap("F10"), HkCap("F11"), HkCap("F12")
-    ),
-    listOf(
-        HkCap("`"), HkCap("1"), HkCap("2"), HkCap("3"), HkCap("4"), HkCap("5"),
-        HkCap("6"), HkCap("7"), HkCap("8"), HkCap("9"), HkCap("0"),
-        HkCap("-"), HkCap("="), HkCap("Backspace", 2.2f)
-    ),
-    listOf(
-        HkCap("Tab", 1.6f),
-        HkCap("Q"), HkCap("W"), HkCap("E"), HkCap("R"), HkCap("T"), HkCap("Y"),
-        HkCap("U"), HkCap("I"), HkCap("O"), HkCap("P"),
-        HkCap("["), HkCap("]"), HkCap("\\", 1.6f)
-    ),
-    listOf(
-        HkCap("Caps", 1.9f),
-        HkCap("A"), HkCap("S"), HkCap("D"), HkCap("F"), HkCap("G"), HkCap("H"),
-        HkCap("J"), HkCap("K"), HkCap("L"),
-        HkCap(";"), HkCap("'"), HkCap("Enter", 2.0f)
-    ),
-    listOf(
-        HkCap("Shift", 2.4f),
-        HkCap("Z"), HkCap("X"), HkCap("C"), HkCap("V"), HkCap("B"), HkCap("N"),
-        HkCap("M"), HkCap(","), HkCap("."), HkCap("/"),
-        HkCap("Shift", 2.4f)
-    ),
-    listOf(
-        HkCap("Ctrl", 1.5f), HkCap("Win", 1.3f), HkCap("Alt", 1.3f),
-        HkCap("Space", 6.4f),
-        HkCap("Alt", 1.3f), HkCap("Ctrl", 1.5f)
-    )
-)
-
-private fun hkNormalize(raw: String): String {
-    val s = raw.trim()
-    if (s.isEmpty()) return ""
-    return when (s.lowercase()) {
-        "ctrl", "control" -> "Ctrl"
-        "alt", "option" -> "Alt"
-        "shift" -> "Shift"
-        "win", "windows", "meta", "вин" -> "Win"
-        "fn" -> "Fn"
-        "пробел", "space", "spacebar", "space bar" -> "Space"
-        "enter", "return", "энтер" -> "Enter"
-        "tab", "таб" -> "Tab"
-        "esc", "escape", "эскейп", "эск" -> "Esc"
-        "caps", "capslock", "caps lock", "капс" -> "Caps"
-        "backspace", "бэкспейс" -> "Backspace"
-        "delete", "del" -> "Delete"
-        "prtsc", "prt scr", "printscreen", "print screen", "принтскрин" -> "PrtSc"
-        else -> if (s.length == 1) s.uppercase() else s
-    }
-}
-
-private fun hkParseSteps(keys: String): List<HkStep> {
-    val tokens = keys.split("+").map { hkNormalize(it) }.filter { it.isNotEmpty() }
-    if (tokens.isEmpty()) return emptyList()
-    return tokens.mapIndexed { i, t ->
-        HkStep(if (i < tokens.size - 1) "Удерживай" else "Нажми", t)
-    }
-}
-
-private fun hkMatch(cap: String, target: String): Boolean = cap.equals(target, ignoreCase = true)
-
-private fun hkOnLayout(key: String?): Boolean {
-    if (key == null) return false
-    return HkRows.any { row -> row.any { hkMatch(it.label, key) } }
-}
-
-private val HkHelpText = """
-    • Проверь раскладку — должна быть английская (EN).
-    • Зажимай Ctrl / Alt / Shift раньше основной клавиши и не отпускай до конца.
-    • На ноутбуке, если буквы не работают, зажми вместе с ними Fn.
-    • Для цифр справа включи NumLock.
-    • Закрой программы, которые перехватывают клавиши (игры, Zoom, запись экрана).
-    • Проверь саму клавишу: набери её текстом в заметке.
-""".trimIndent()
-
-@Composable
-private fun HkCombo3D(keys: String, onDismiss: () -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    val allSteps = remember(keys) { hkParseSteps(keys) }
-    val steps = allSteps.filter { hkOnLayout(it.key) }
-    val extraSteps = allSteps.filter { !hkOnLayout(it.key) }
-
-    var replay by remember { mutableStateOf(0) }
-    var animIdx by remember { mutableStateOf(-1) }
-    var held by remember { mutableStateOf(setOf<String>()) }
-    var practice by remember { mutableStateOf(false) }
-    var practiceIdx by remember { mutableStateOf(0) }
-    var done by remember { mutableStateOf(false) }
-    var mistakes by remember { mutableStateOf(0) }
-    var flashOk by remember { mutableStateOf<String?>(null) }
-    var flashBad by remember { mutableStateOf<String?>(null) }
-    var showHelp by remember { mutableStateOf(false) }
-    var pressedKey by remember { mutableStateOf<String?>(null) }
-    var pressTick by remember { mutableStateOf(0) }
-
-    LaunchedEffect(replay, steps) {
-        practice = false
-        done = false
-        practiceIdx = 0
-        mistakes = 0
-        held = emptySet()
-        animIdx = -1
-        if (steps.isEmpty()) return@LaunchedEffect
-        delay(500)
-        for (i in steps.indices) {
-            animIdx = i
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            delay(800)
-            held = held + (steps[i].key ?: "")
-        }
-        delay(350)
-        animIdx = -1
-        practice = true
+    board?.let { req ->
+        HKTrainer(req = req, onClose = { board = null })
+        return
     }
 
-    LaunchedEffect(flashOk, flashBad) {
-        if (flashOk != null || flashBad != null) {
-            delay(320)
-            flashOk = null
-            flashBad = null
-        }
-    }
-
-    LaunchedEffect(pressedKey, pressTick) {
-        if (pressedKey != null) {
-            delay(140)
-            pressedKey = null
-        }
-    }
-
-    val onTap: (String) -> Unit = { label ->
-        pressedKey = label
-        pressTick++
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (practice && !done) {
-            val step = steps.getOrNull(practiceIdx)
-            if (step != null && step.key != null && hkMatch(label, step.key)) {
-                flashOk = label
-                practiceIdx++
-                if (practiceIdx >= steps.size) {
-                    practice = false
-                    done = true
-                }
-            } else {
-                flashBad = label
-                mistakes++
-            }
-        }
-    }
-
-    val cur = if (practice) steps.getOrNull(practiceIdx) else steps.getOrNull(animIdx)
-
-    val statusText = when {
-        steps.isEmpty() && extraSteps.isEmpty() -> "Не удалось разобрать комбинацию: $keys"
-        done -> "Готово! Повтори на настоящей клавиатуре" + if (mistakes > 0) " · промахов: $mistakes" else ""
-        practice && cur != null -> "Твой ход: ${cur.action} «${cur.key}» — шаг ${practiceIdx + 1} из ${steps.size}"
-        !practice && cur != null -> "${cur.action} «${cur.key}» — шаг ${animIdx + 1} из ${steps.size}"
-        else -> "Смотри: сейчас покажу, какие клавиши жать"
-    }
-
-    Box(
+    Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0xE8111116))
+            .background(KGColors.bg)
+            .statusBarsPadding()
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Как набрать", color = HkTextDim, fontSize = 12.sp)
-                    Text(keys, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = onDismiss) { Text("Закрыть", color = HkAccent) }
-            }
-
-            Spacer(Modifier.height(10.dp))
-            Text(
-                statusText,
-                color = if (done) HkOk else Color.White,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (extraSteps.isNotEmpty()) {
-                Text(
-                    "Также задействовано: " + extraSteps.joinToString(" · ") { it.key ?: "?" },
-                    color = HkTextDim,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp)
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Appear(0) { TopRow("Горячие клавиши", onBack) }
+            Appear(1) {
+                SearchBar(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    hint = "Например: скриншот",
+                    modifier = Modifier.padding(top = 12.dp)
                 )
             }
-
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
+            Appear(2) {
+                Row(
                     Modifier
                         .fillMaxWidth()
-                        .graphicsLayer {
-                            rotationX = -9f
-                            cameraDistance = 30 * density
-                        }
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF17171F))
-                        .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(18.dp))
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    HkRows.forEach { row ->
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            row.forEach { cap ->
-                                val target = cur?.key
-                                val hot = !done && target != null && hkMatch(cap.label, target)
-                                HkCapView(
-                                    cap = cap,
-                                    hot = hot,
-                                    held = held.any { hkMatch(cap.label, it) },
-                                    ok = flashOk == cap.label,
-                                    bad = flashBad == cap.label,
-                                    pressed = pressedKey == cap.label,
-                                    onTap = { onTap(cap.label) }
-                                )
-                            }
-                        }
+                    KGRepo.categories.forEach { c ->
+                        Chip(text = c, selected = c == category, onClick = { category = c })
                     }
                 }
             }
-
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(onClick = { replay++ }, modifier = Modifier.weight(1f)) {
-                    Text("Заново")
-                }
-                OutlinedButton(onClick = { showHelp = true }, modifier = Modifier.weight(1f)) {
-                    Text("Не получилось?")
-                }
-                Button(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                    Text("Готово")
-                }
-            }
         }
-    }
 
-    if (showHelp) {
-        AlertDialog(
-            onDismissRequest = { showHelp = false },
-            title = { Text("Если не получилось", color = Color.White) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(HkHelpText, color = Color(0xFFC9C9D4), fontSize = 14.sp, lineHeight = 20.sp)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showHelp = false }) { Text("Понятно", color = HkAccent) }
-            },
-            containerColor = Color(0xFF1C1C24)
-        )
-    }
-}
-
-@Composable
-private fun RowScope.HkCapView(
-    cap: HkCap,
-    hot: Boolean,
-    held: Boolean,
-    ok: Boolean,
-    bad: Boolean,
-    pressed: Boolean,
-    onTap: () -> Unit
-) {
-    val dip by animateFloatAsState(
-        targetValue = if (pressed) 2.5f else 0f,
-        animationSpec = tween(90),
-        label = "dip"
-    )
-    val sideColor = when {
-        ok -> Color(0xFF1F7A44)
-        bad -> Color(0xFF8A2333)
-        hot -> Color(0xFF3A2A80)
-        held -> Color(0xFF2A2350)
-        else -> HkKeySide
-    }
-    val topColor = when {
-        ok -> Color(0xFF3FBF77)
-        bad -> HkBad
-        hot -> Color(0xFF8F72FF)
-        held -> Color(0xFF4A3A9C)
-        else -> HkKeyTop
-    }
-    val bottomColor = when {
-        ok -> Color(0xFF2E9E5C)
-        bad -> Color(0xFFC33A4E)
-        hot -> Color(0xFF6A4BFF)
-        held -> Color(0xFF372C74)
-        else -> HkKeyBottom
-    }
-    val font = when (cap.label.length) {
-        1 -> 12.sp
-        in 2..3 -> 10.sp
-        else -> 8.sp
-    }
-
-    Box(
-        Modifier
-            .weight(cap.w)
-            .height(38.dp)
-            .padding(horizontal = 1.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(sideColor)
-            .clickable { onTap() }
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .offset(y = 3.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(sideColor)
-        )
-        Column(
-            Modifier
-                .fillMaxSize()
-                .offset(y = dip.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
-                .border(
-                    width = 1.dp,
-                    color = if (hot || ok || bad) Color(0x66FFFFFF) else Color(0x22FFFFFF),
-                    shape = RoundedCornerShape(7.dp)
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            if (cap.label == "Space") {
-                Text("—", color = Color(0x66FFFFFF), fontSize = 11.sp)
-            } else {
+        val list = KGRepo.searchHotkeys(query, category)
+        if (list.isEmpty()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Ничего не нашлось", color = KGColors.white, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    cap.label,
-                    color = if (hot || ok || bad) Color.White else Color(0xFFC9C9D4),
-                    fontSize = font,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
+                    "Попробуй другое слово: «скриншот», «копировать», «папка»",
+                    color = KGColors.dim,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
-                val sub = HkRu[cap.label]
-                if (sub != null) {
-                    Text(sub, color = Color(0x88FFFFFF), fontSize = 8.sp, maxLines = 1)
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(list) { hk ->
+                    PressCard(onClick = {
+                        val req = hkBuildSteps(hk.keys)
+                        if (req != null) {
+                            board = req
+                        } else {
+                            Toast.makeText(context, "Эту комбинацию пока не показать на клавиатуре", Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Column(Modifier.padding(14.dp)) {
+                            KeyCombo(hk.keys)
+                            Text(
+                                hk.title,
+                                color = KGColors.white,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 10.dp)
+                            )
+                            Text(
+                                hk.desc,
+                                color = KGColors.dim,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                            if (hk.keywords.isNotEmpty()) {
+                                Text(
+                                    hk.keywords.joinToString(" · "),
+                                    color = KGColors.dim,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
+                            }
+                            Text(
+                                "Нажми — покажу на 3D-клавиатуре",
+                                color = HKAccent,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
