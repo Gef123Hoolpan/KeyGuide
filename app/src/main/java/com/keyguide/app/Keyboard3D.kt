@@ -150,57 +150,94 @@ private fun vibrate(context: Context) {
 }
 
 @Composable
-fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
+fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
     val context = LocalContext.current
+    val actions = remember(steps) {
+        steps.flatMap { step ->
+            val label = step.label.trim()
+            if (Regex("[0-9A-Fa-f]{4}").matches(label)) {
+                label.map { KeyStep(it.toString().uppercase(Locale.ROOT)) }
+            } else {
+                val id = when (label.lowercase(Locale.ROOT)) {
+                    "num", "numlock" -> "NUM"
+                    "alt" -> "ALT"
+                    "shift" -> "SHIFT"
+                    "ctrl", "control" -> "CTRL"
+                    "space", "пробел" -> "SPACE"
+                    "enter" -> "ENTER"
+                    else -> label.uppercase(Locale.ROOT)
+                }
+                listOf(step.copy(label = id))
+            }
+        }
+    }
+    val keys = actions.map { it.label }
     var phase by remember { mutableStateOf(0) }
     var demoIndex by remember { mutableStateOf(0) }
     var practiceIndex by remember { mutableStateOf(0) }
-    var pressedKey by remember { mutableStateOf<String?>(null) }
+    var pressedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var heldKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var flashGreen by remember { mutableStateOf<String?>(null) }
     var flashRed by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(phase) {
+    LaunchedEffect(phase, actions) {
         if (phase == 0) {
-            if (keys.isEmpty()) {
+            if (actions.isEmpty()) {
                 phase = 3
                 return@LaunchedEffect
             }
-            delay(700)
-            var i = 0
-            while (i < keys.size) {
-                demoIndex = i
-                pressedKey = keys[i]
-                vibrate(context)
-                delay(650)
-                pressedKey = null
-                delay(180)
-                i++
+            delay(650)
+            val held = mutableSetOf<String>()
+            actions.forEachIndexed { index, action ->
+                demoIndex = index
+                if (action.hold) {
+                    held.add(action.label)
+                    pressedKeys = held.toSet()
+                    vibrate(context)
+                    delay(520)
+                } else {
+                    pressedKeys = held + action.label
+                    vibrate(context)
+                    delay(620)
+                    pressedKeys = held.toSet()
+                    delay(180)
+                }
             }
-            demoIndex = keys.size
+            pressedKeys = emptySet()
+            demoIndex = actions.size
             phase = 1
         }
     }
 
-    LaunchedEffect(flashGreen, flashRed, pressedKey, phase) {
-        if (phase == 1) {
-            delay(160)
+    LaunchedEffect(flashGreen, flashRed, phase) {
+        if (phase == 1 && (flashGreen != null || flashRed != null)) {
+            delay(260)
             flashGreen = null
             flashRed = null
-            pressedKey = null
+            pressedKeys = heldKeys
         }
     }
 
-    val onKey: (String) -> Unit = { k ->
+    val onKey: (String) -> Unit = { key ->
         if (phase == 1) {
-            pressedKey = k
-            val expected = if (practiceIndex < keys.size) keys[practiceIndex] else null
-            if (expected != null && k == expected) {
-                flashGreen = k
+            val expected = actions.getOrNull(practiceIndex)
+            if (expected != null && key == expected.label) {
+                flashGreen = key
                 practiceIndex++
                 vibrate(context)
-                if (practiceIndex >= keys.size) phase = 2
+                if (expected.hold) {
+                    heldKeys = heldKeys + key
+                    pressedKeys = heldKeys
+                } else {
+                    pressedKeys = heldKeys + key
+                    heldKeys = emptySet()
+                }
+                if (practiceIndex >= actions.size) {
+                    heldKeys = emptySet()
+                    phase = 2
+                }
             } else {
-                flashRed = k
+                flashRed = key
             }
         }
     }
@@ -210,7 +247,8 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
         practiceIndex = 0
         flashGreen = null
         flashRed = null
-        pressedKey = null
+        pressedKeys = emptySet()
+        heldKeys = emptySet()
         phase = 0
     }
 
@@ -225,12 +263,11 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
         TopRow("3D-клавиатура", onBack)
 
         val stepText = when {
-            phase == 0 -> if (keys.isEmpty()) "Клавиши не распознаны" else "Смотри: показываю, что нажимать (" + (demoIndex + 1) + " из " + keys.size + ")"
-            phase == 1 -> "Твоя очередь! Жми по подсветке (" + practiceIndex + " из " + keys.size + ")"
+            phase == 0 -> if (actions.isEmpty()) "Клавиши не распознаны" else "Смотри: показываю, что нажимать (" + (demoIndex + 1) + " из " + actions.size + ")"
+            phase == 1 -> "Твоя очередь! Жми по подсветке (" + practiceIndex + " из " + actions.size + ")"
             phase == 2 -> "Готово! Теперь повтори на настоящей клавиатуре"
             else -> "Возможные причины неудачи"
         }
-
         Text(
             stepText,
             color = if (phase == 2) Color(0xFF4CC36B) else KGColors.white,
@@ -239,24 +276,39 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
             modifier = Modifier.padding(top = 14.dp)
         )
 
-        if (keys == listOf("SHIFT", "2")) {
-            Text(
-                "Сначала включи английский язык: нажми Win + Пробел и выбери ENG. Потом зажми Shift и нажми 2.",
-                color = KGColors.amber,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(top = 8.dp)
-            )
+        val needsEnglish = steps.any { it.note.contains("английской", ignoreCase = true) }
+        val needsRussian = steps.any { it.note.contains("русской", ignoreCase = true) }
+        if (needsEnglish || needsRussian) {
+            PressCard(
+                onClick = null,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                color = KGColors.accentSoft
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        if (needsEnglish) "РАСКЛАДКА: EN — АНГЛИЙСКАЯ" else "РАСКЛАДКА: RU — РУССКАЯ",
+                        color = KGColors.white,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Переключить на компьютере: нажми Win + Пробел и выбери нужный язык.",
+                        color = KGColors.amber,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
         }
 
         if (flashRed != null) {
             Text(
-                "Не та клавиша — жди синюю подсветку и жми её",
+                "Не та клавиша. Посмотри на подсветку и попробуй ещё раз.",
                 color = KGColors.amber,
                 fontSize = 12.sp,
-                modifier = Modifier.padding(top = 4.dp)
+                modifier = Modifier.padding(top = 5.dp)
             )
         }
-
         Spacer(Modifier.height(14.dp))
 
         BoxWithConstraints(
@@ -266,7 +318,6 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
                 .background(Brush.verticalGradient(listOf(Color(0xFF202A37), Color(0xFF101720))))
                 .padding(8.dp)
         ) {
-            // Масштабируем всю клавиатуру целиком под ширину телефона, не обрезая блоки.
             val keyboardScale = (maxWidth / 1120.dp).coerceAtMost(1f)
             Box(
                 Modifier
@@ -283,68 +334,68 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
                         ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                KEY_ROWS.forEach { rowKeys ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        rowKeys.forEach { k ->
-                            val w = when (k) {
-                                "SPACE" -> 4.0f
-                                "SHIFT", "SHIFT_R" -> 1.7f
-                                "CTRL", "CTRL_R", "ENTER", "BACKSPACE", "DELETE" -> 1.35f
-                                "TAB", "CAPS" -> 1.5f
-                                "GAP" -> 0.35f
-                                else -> 1f
-                            }
-                            if (k == "GAP") {
-                                Spacer(Modifier.weight(w).height(45.dp))
-                            } else {
-                                val target = (phase == 0 && demoIndex < keys.size && keys[demoIndex] == k) ||
-                                    (phase == 1 && practiceIndex < keys.size && keys[practiceIndex] == k)
-                                Key3D(
-                                    modifier = Modifier.weight(w),
-                                    keyId = k,
-                                    highlight = target,
-                                    pressed = pressedKey == k,
-                                    green = flashGreen == k,
-                                    red = flashRed == k,
-                                    enabled = phase == 1,
-                                    onClick = { onKey(k) }
-                                )
+                    KEY_ROWS.forEach { rowKeys ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            rowKeys.forEach { key ->
+                                val weight = when (key) {
+                                    "SPACE" -> 4.0f
+                                    "SHIFT", "SHIFT_R" -> 1.7f
+                                    "CTRL", "CTRL_R", "ENTER", "BACKSPACE", "DELETE" -> 1.35f
+                                    "TAB", "CAPS" -> 1.5f
+                                    "GAP" -> 0.35f
+                                    else -> 1f
+                                }
+                                if (key == "GAP") {
+                                    Spacer(Modifier.weight(weight).height(45.dp))
+                                } else {
+                                    val target = phase == 0 && demoIndex < actions.size && actions[demoIndex].label == key ||
+                                        phase == 1 && practiceIndex < actions.size && actions[practiceIndex].label == key
+                                    Key3D(
+                                        modifier = Modifier.weight(weight),
+                                        keyId = key,
+                                        highlight = target,
+                                        pressed = key in pressedKeys,
+                                        held = key in heldKeys,
+                                        green = flashGreen == key,
+                                        red = flashRed == key,
+                                        enabled = phase == 1,
+                                        onClick = { onKey(key) }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-            }
         }
 
-        if (keys.isEmpty()) {
+        if (actions.isEmpty()) {
             Text(
-                "Не удалось распознать клавиши в шагах — но клавиатура перед тобой, а ниже подсказки.",
+                "Не удалось распознать клавиши в шагах. Проверь описание способа ввода.",
                 color = KGColors.dim,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 10.dp)
             )
         }
-
         if (phase == 3) {
             Column(
                 Modifier.padding(top = 14.dp).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                TROUBLE.forEachIndexed { i, t ->
+                TROUBLE.forEachIndexed { index, message ->
                     PressCard(onClick = null) {
                         Row(Modifier.padding(14.dp)) {
                             Text(
-                                (i + 1).toString() + ".",
+                                (index + 1).toString() + ".",
                                 color = KGColors.amber,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                t,
+                                message,
                                 color = KGColors.white,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(start = 10.dp)
@@ -354,9 +405,7 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
                 }
             }
         }
-
         Spacer(Modifier.height(14.dp))
-
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth()
@@ -395,7 +444,6 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
                 }
             }
         }
-
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -411,38 +459,52 @@ private fun Key3D(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, tween(90))
+    val scale by animateFloatAsState(if (pressed) 0.91f else 1f, tween(110))
     val face = when {
-        green -> Color(0xFF46B450)
-        red -> Color(0xFFC7483F)
-        highlight -> KGColors.amber
-        else -> Color(0xFF2B303B)
+        green -> Color(0xFF63D477)
+        red -> Color(0xFFE36A62)
+        held -> Color(0xFF8CCBFF)
+        highlight -> Color(0xFFC1B7FF)
+        else -> Color(0xFF526176)
     }
     val label = KEY_LABELS[keyId] ?: keyId
     val sub = LAT_TO_RUS[keyId]
-    Box(
+    Column(
         modifier
             .scale(scale)
-            .shadow(if (pressed) 2.dp else 7.dp, RoundedCornerShape(10.dp))
-            .clip(RoundedCornerShape(10.dp))
-            .background(Brush.verticalGradient(listOf(face.copy(alpha = 0.85f), face)))
+            .shadow(if (pressed) 2.dp else 8.dp, RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (held) Color(0xFF345D82) else Color(0xFF171E29))
             .clickable(enabled = enabled) { onClick() }
-            .height(46.dp),
-        contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                label,
-                color = if (green || red || highlight) Color(0xFF14161C) else KGColors.white,
-                fontSize = if (label.length > 2) 10.sp else 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-            if (sub != null) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .background(if (pressed) face.copy(alpha = 0.75f) else Color(0xFF1A2330))
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
+                .background(Brush.verticalGradient(listOf(face.copy(alpha = 0.98f), face))),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    sub,
-                    color = if (green || red || highlight) Color(0xFF14161C).copy(alpha = 0.7f) else KGColors.dim,
-                    fontSize = 9.sp
+                    label,
+                    color = if (green || red || highlight || held) Color(0xFF111722) else KGColors.white,
+                    fontSize = if (label.length > 2) 10.sp else 15.sp,
+                    fontWeight = FontWeight.Bold
                 )
+                if (sub != null) {
+                    Text(
+                        sub,
+                        color = if (green || red || highlight || held) Color(0xFF111722).copy(alpha = 0.7f) else KGColors.dim,
+                        fontSize = 9.sp
+                    )
+                }
             }
         }
     }
