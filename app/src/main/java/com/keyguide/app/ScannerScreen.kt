@@ -1,5 +1,6 @@
 package com.keyguide.app
 
+import androidx.compose.foundation.layout.width
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
