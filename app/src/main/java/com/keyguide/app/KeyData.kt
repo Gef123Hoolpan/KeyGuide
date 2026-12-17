@@ -43,7 +43,7 @@ object KGRepo {
     // ---------- Шаблоны шагов ----------
 
     private fun altCode(code: String) = listOf(
-        KeyStep("Num", hold = true, note = "проверь: горит Num Lock"),
+        KeyStep("Num", note = "включи Num Lock — клавиша переключает режим"),
         KeyStep("Alt", hold = true, note = "зажми и держи"),
         KeyStep(code, note = "набери на правой цифровой клавиатуре")
     )
