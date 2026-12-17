@@ -1,148 +1,338 @@
 package com.keyguide.app
 
-data class KeyCap(val label: String, val shift: String? = null, val width: Float = 1f)
+import kotlin.random.Random
 
-data class CharGuide(
-    val char: String,
-    val layoutName: String,
-    val keyLabel: String,
-    val needShift: Boolean,
-    val switchLayout: Boolean,
-    val row: Int,
-    val col: Int
+/** Один шаг в пошаговой комбинации клавиш. */
+data class KeyStep(
+    val label: String,
+    val hold: Boolean = false,
+    val note: String = ""
 )
 
-data class Hotkey(val title: String, val combo: List<String>, val desc: String, val category: String)
+/** Символ и способ его набрать. */
+data class SymbolItem(
+    val char: String,
+    val name: String,
+    val steps: List<KeyStep>,
+    val note: String,
+    val keywords: List<String>
+)
 
-object KeyData {
+/** Горячая клавиша. */
+data class HotkeyItem(
+    val keys: List<String>,
+    val title: String,
+    val desc: String,
+    val category: String,
+    val keywords: List<String>
+)
 
-    val US_LAYOUT: List<List<KeyCap>> = listOf(
-        listOf(
-            KeyCap("`", "~"), KeyCap("1", "!"), KeyCap("2", "@"), KeyCap("3", "#"),
-            KeyCap("4", "$"), KeyCap("5", "%"), KeyCap("6", "^"), KeyCap("7", "&"),
-            KeyCap("8", "*"), KeyCap("9", "("), KeyCap("0", ")"), KeyCap("-", "_"),
-            KeyCap("=", "+"), KeyCap("Backspace", null, 2f)
-        ),
-        listOf(
-            KeyCap("Tab", null, 1.5f), KeyCap("q", "Q"), KeyCap("w", "W"), KeyCap("e", "E"),
-            KeyCap("r", "R"), KeyCap("t", "T"), KeyCap("y", "Y"), KeyCap("u", "U"),
-            KeyCap("i", "I"), KeyCap("o", "O"), KeyCap("p", "P"), KeyCap("[", "{"),
-            KeyCap("]", "}"), KeyCap("\\", "|", 1.5f)
-        ),
-        listOf(
-            KeyCap("Caps", null, 1.8f), KeyCap("a", "A"), KeyCap("s", "S"), KeyCap("d", "D"),
-            KeyCap("f", "F"), KeyCap("g", "G"), KeyCap("h", "H"), KeyCap("j", "J"),
-            KeyCap("k", "K"), KeyCap("l", "L"), KeyCap(";", ":"), KeyCap("'", "\""),
-            KeyCap("Enter", null, 1.9f)
-        ),
-        listOf(
-            KeyCap("Shift", null, 2.1f), KeyCap("z", "Z"), KeyCap("x", "X"), KeyCap("c", "C"),
-            KeyCap("v", "V"), KeyCap("b", "B"), KeyCap("n", "N"), KeyCap("m", "M"),
-            KeyCap(",", "<"), KeyCap(".", ">"), KeyCap("/", "?"), KeyCap("Shift", null, 2.6f)
-        ),
-        listOf(
-            KeyCap("Ctrl", null, 1.3f), KeyCap("Win", null, 1.3f), KeyCap("Alt", null, 1.3f),
-            KeyCap("Пробел", null, 6.4f), KeyCap("Alt", null, 1.3f), KeyCap("Win", null, 1.3f),
-            KeyCap("Ctrl", null, 1.3f), KeyCap("Menu", null, 1.1f)
-        )
+/** Экраны приложения. */
+enum class KGScreen { Home, Symbols, Hotkeys, Scanner }
+
+object KGRepo {
+
+    val popular = listOf("@", "₽", "°", "№", "€", "«", "©", "√", "—", "±")
+
+    val categories = listOf(
+        "Все", "Windows", "Текст", "Word", "Excel", "PowerPoint", "Интернет", "Файлы"
     )
 
-    val RU_LAYOUT: List<List<KeyCap>> = listOf(
-        listOf(
-            KeyCap("ё", "Ё"), KeyCap("1", "!"), KeyCap("2", "\""), KeyCap("3", "№"),
-            KeyCap("4", ";"), KeyCap("5", "%"), KeyCap("6", ":"), KeyCap("7", "?"),
-            KeyCap("8", "*"), KeyCap("9", "("), KeyCap("0", ")"), KeyCap("-", "_"),
-            KeyCap("=", "+"), KeyCap("Backspace", null, 2f)
-        ),
-        listOf(
-            KeyCap("Tab", null, 1.5f), KeyCap("й", "Й"), KeyCap("ц", "Ц"), KeyCap("у", "У"),
-            KeyCap("к", "К"), KeyCap("е", "Е"), KeyCap("н", "Н"), KeyCap("г", "Г"),
-            KeyCap("ш", "Ш"), KeyCap("щ", "Щ"), KeyCap("з", "З"), KeyCap("х", "Х"),
-            KeyCap("ъ", "Ъ"), KeyCap("\\", "/", 1.5f)
-        ),
-        listOf(
-            KeyCap("Caps", null, 1.8f), KeyCap("ф", "Ф"), KeyCap("ы", "Ы"), KeyCap("в", "В"),
-            KeyCap("а", "А"), KeyCap("п", "П"), KeyCap("р", "Р"), KeyCap("о", "О"),
-            KeyCap("л", "Л"), KeyCap("д", "Д"), KeyCap("ж", "Ж"), KeyCap("э", "Э"),
-            KeyCap("Enter", null, 1.9f)
-        ),
-        listOf(
-            KeyCap("Shift", null, 2.1f), KeyCap("я", "Я"), KeyCap("ч", "Ч"), KeyCap("с", "С"),
-            KeyCap("м", "М"), KeyCap("и", "И"), KeyCap("т", "Т"), KeyCap("ь", "Ь"),
-            KeyCap("б", "Б"), KeyCap("ю", "Ю"), KeyCap(".", ","), KeyCap("Shift", null, 2.6f)
-        ),
-        listOf(
-            KeyCap("Ctrl", null, 1.3f), KeyCap("Win", null, 1.3f), KeyCap("Alt", null, 1.3f),
-            KeyCap("Пробел", null, 6.4f), KeyCap("Alt", null, 1.3f), KeyCap("Win", null, 1.3f),
-            KeyCap("Ctrl", null, 1.3f), KeyCap("Menu", null, 1.1f)
-        )
+    const val LAYOUT_HINT = "Переключить раскладку — Alt+Shift или Win+Пробел"
+
+    // ---------- Шаблоны шагов ----------
+
+    private fun altCode(code: String) = listOf(
+        KeyStep("Num", hold = true, note = "проверь: горит Num Lock"),
+        KeyStep("Alt", hold = true, note = "зажми и держи"),
+        KeyStep(code, note = "набери на правой цифровой клавиатуре")
     )
 
-    val HOTKEYS: List<Hotkey> = listOf(
-        Hotkey("Копировать", listOf("Ctrl", "C"), "Копирует выделенный текст или файл в буфер обмена.", "Основные"),
-        Hotkey("Вставить", listOf("Ctrl", "V"), "Вставляет содержимое буфера обмена.", "Основные"),
-        Hotkey("Вырезать", listOf("Ctrl", "X"), "Удаляет выделенное и копирует в буфер обмена.", "Основные"),
-        Hotkey("Отменить", listOf("Ctrl", "Z"), "Отменяет последнее действие.", "Основные"),
-        Hotkey("Повторить", listOf("Ctrl", "Y"), "Возвращает отменённое действие.", "Основные"),
-        Hotkey("Найти", listOf("Ctrl", "F"), "Открывает поиск по документу или странице.", "Основные"),
-        Hotkey("Сохранить", listOf("Ctrl", "S"), "Сохраняет текущий документ или проект.", "Основные"),
-        Hotkey("Выделить всё", listOf("Ctrl", "A"), "Выделяет весь текст или все файлы.", "Основные"),
-        Hotkey("Переключение окон", listOf("Alt", "Tab"), "Переключается между открытыми окнами. Держите Alt и жмите Tab.", "Окна"),
-        Hotkey("Закрыть окно", listOf("Alt", "F4"), "Закрывает активное окно или приложение.", "Окна"),
-        Hotkey("Свернуть всё", listOf("Win", "D"), "Показывает рабочий стол, свернув все окна.", "Окна"),
-        Hotkey("Заблокировать ПК", listOf("Win", "L"), "Блокирует компьютер. Пригодится, когда отходите.", "Окна"),
-        Hotkey("Проекция экрана", listOf("Win", "P"), "Переключает режим второго экрана или монитора.", "Окна"),
-        Hotkey("Диспетчер задач", listOf("Ctrl", "Shift", "Esc"), "Открывает диспетчер задач напрямую, без экрана выбора.", "Система"),
-        Hotkey("Скриншот области", listOf("Win", "Shift", "S"), "Вырезает нужный фрагмент экрана в буфер обмена.", "Система"),
-        Hotkey("Проводник", listOf("Win", "E"), "Открывает проводник Windows.", "Система"),
-        Hotkey("Параметры", listOf("Win", "I"), "Открывает настройки Windows.", "Система"),
-        Hotkey("Экран безопасности", listOf("Ctrl", "Alt", "Del"), "Экран с блокировкой, сменой пользователя и диспетчером задач.", "Система")
+    private fun wordHex(hex: String) = listOf(
+        KeyStep(hex, note = "набери этот код"),
+        KeyStep("Alt", hold = true, note = "зажми и держи"),
+        KeyStep("X", note = "нажми X — код станет символом")
     )
 
-    val QUICK_SYMBOLS: List<String> = listOf(
-        "@", "#", "$", "№", "%", "&", "*", "?", "!", ";", ":", "|", "\\", "_", "+", "=", "<", ">", "~", "^", "\""
+    private fun shiftRu(label: String) = listOf(
+        KeyStep("Shift", hold = true, note = "зажми и держи"),
+        KeyStep(label, note = "в русской раскладке")
     )
 
-    private fun findIn(layout: List<List<KeyCap>>, ch: Char, name: String): CharGuide? {
-        for ((r, row) in layout.withIndex()) {
-            for ((c, cap) in row.withIndex()) {
-                if (cap.label == "Пробел") {
-                    if (ch == ' ') return CharGuide(ch.toString(), name, "Пробел", false, false, r, c)
-                    continue
-                }
-                if (cap.label.length == 1 && cap.label[0] == ch)
-                    return CharGuide(ch.toString(), name, cap.label, false, false, r, c)
-                val sh = cap.shift
-                if (sh != null && sh.length == 1 && sh[0] == ch)
-                    return CharGuide(ch.toString(), name, cap.label, true, false, r, c)
-            }
+    private fun shiftEn(label: String) = listOf(
+        KeyStep("Shift", hold = true, note = "зажми и держи"),
+        KeyStep(label, note = "в английской раскладке")
+    )
+
+    // ---------- Символы ----------
+
+    val symbols = listOf(
+        SymbolItem("@", "Собака (@)", shiftEn("2"),
+            "Нужна английская раскладка — в русской на Shift+2 стоит кавычка.",
+            listOf("собака", "почта", "мейл", "mail", "эмейл", "адрес")),
+        SymbolItem("№", "Номер (№)", shiftRu("3"),
+            "Работает в русской раскладке без всяких трюков.",
+            listOf("номер", "номерок")),
+        SymbolItem("₽", "Рубль (₽)", wordHex("20BD"),
+            "Трюк с Alt+X работает в Word и похожих редакторах. А проще всего — скопируй прямо отсюда: ₽",
+            listOf("рубль", "валюта", "деньги", "россия")),
+        SymbolItem("°", "Градус (°)", altCode("0176"),
+            "Универсальный знак температуры: 25°.",
+            listOf("градус", "температура", "цельсий", "погода")),
+        SymbolItem("€", "Евро (€)", altCode("0128"),
+            "Знак евро.",
+            listOf("евро", "валюта", "деньги", "европа")),
+        SymbolItem("£", "Фунт (£)", altCode("0163"),
+            "Британский фунт.",
+            listOf("фунт", "валюта", "британия", "англия")),
+        SymbolItem("¥", "Иена (¥)", altCode("0165"),
+            "Японская иена (и китайский юань).",
+            listOf("иена", "юань", "валюта", "япония", "китай")),
+        SymbolItem("§", "Параграф (§)", altCode("0167"),
+            "Знак параграфа в документах и договорах.",
+            listOf("параграф", "закон", "документ", "юрист")),
+        SymbolItem("«", "Кавычка «", altCode("0171"),
+            "Открывающая кавычка-ёлочка.",
+            listOf("кавычки", "ёлочки", "цитата", "открывающая")),
+        SymbolItem("»", "Кавычка »", altCode("0187"),
+            "Закрывающая кавычка-ёлочка.",
+            listOf("кавычки", "ёлочки", "цитата", "закрывающая")),
+        SymbolItem("…", "Многоточие (…)", altCode("0133"),
+            "Однострочное многоточие — правильнее, чем три точки.",
+            listOf("многоточие", "точки", "пауза")),
+        SymbolItem("—", "Длинное тире (—)", altCode("0151"),
+            "Настоящее тире, а не дефис. В Word ещё работает Alt+0151 на цифровой клавиатуре.",
+            listOf("тире", "прочерк", "дефис")),
+        SymbolItem("•", "Маркер списка (•)", altCode("0149"),
+            "Точка-буллет для списков.",
+            listOf("буллет", "точка", "список", "маркер")),
+        SymbolItem("©", "Копирайт (©)", altCode("0169"),
+            "Знак авторских прав.",
+            listOf("копирайт", "авторские", "права", "copyright")),
+        SymbolItem("®", "Зарегистрированный знак (®)", altCode("0174"),
+            "Значок зарегистрированной марки.",
+            listOf("зарегистрированный", "марка", "товарный знак")),
+        SymbolItem("™", "Торговая марка (™)", altCode("0153"),
+            "Значок торговой марки.",
+            listOf("торговая марка", "тм")),
+        SymbolItem("±", "Плюс-минус (±)", altCode("0177"),
+            "Для погрешностей и не только.",
+            listOf("плюс минус", "погрешность", "математика")),
+        SymbolItem("×", "Умножить (×)", altCode("0215"),
+            "Правильный знак умножения, а не буква x.",
+            listOf("умножить", "умножение", "крестик", "математика")),
+        SymbolItem("÷", "Разделить (÷)", altCode("0247"),
+            "Правильный знак деления.",
+            listOf("разделить", "деление", "математика")),
+        SymbolItem("µ", "Микро (µ)", altCode("0181"),
+            "Греческая мю: микро, микрометры и прочее.",
+            listOf("микро", "мю", "греческий")),
+        SymbolItem("½", "Одна вторая (½)", altCode("0189"),
+            "Дробь половина.",
+            listOf("дробь", "половина", "одна вторая")),
+        SymbolItem("¼", "Одна четверть (¼)", altCode("0188"),
+            "Дробь четверть.",
+            listOf("дробь", "четверть")),
+        SymbolItem("¾", "Три четверти (¾)", altCode("0190"),
+            "Дробь три четверти.",
+            listOf("дробь", "три четверти")),
+        SymbolItem("~", "Тильда (~)", shiftEn("`"),
+            "Клавиша слева от единицы, нужен английский.",
+            listOf("тильда", "волна", "примерно")),
+        SymbolItem("`", "Обратная кавычка (`)", listOf(
+            KeyStep("`", note = "клавиша слева от единицы, английская раскладка")
+        ),
+            "Не путать с обычным апострофом — эта наклонена в другую сторону.",
+            listOf("обратная кавычка", "гравис", "бэктик")),
+        SymbolItem("≠", "Не равно (≠)", wordHex("2260"),
+            "Перечёркнутое равенство.",
+            listOf("не равно", "неравенство", "математика")),
+        SymbolItem("≤", "Меньше или равно (≤)", wordHex("2264"),
+            "Знак «меньше либо равно».",
+            listOf("меньше", "равно", "математика")),
+        SymbolItem("≥", "Больше или равно (≥)", wordHex("2265"),
+            "Знак «больше либо равно».",
+            listOf("больше", "равно", "математика")),
+        SymbolItem("∞", "Бесконечность (∞)", wordHex("221E"),
+            "Лежащая восьмёрка.",
+            listOf("бесконечность", "математика")),
+        SymbolItem("√", "Корень (√)", wordHex("221A"),
+            "Квадратный корень. Заодно сойдёт за галочку.",
+            listOf("корень", "квадратный корень", "галочка", "математика")),
+        SymbolItem("→", "Стрелка вправо (→)", wordHex("2192"),
+            "Стрелка вправо.",
+            listOf("стрелка", "вправо", "направо")),
+        SymbolItem("←", "Стрелка влево (←)", wordHex("2190"),
+            "Стрелка влево.",
+            listOf("стрелка", "влево", "налево")),
+        SymbolItem("↑", "Стрелка вверх (↑)", wordHex("2191"),
+            "Стрелка вверх.",
+            listOf("стрелка", "вверх")),
+        SymbolItem("↓", "Стрелка вниз (↓)", wordHex("2193"),
+            "Стрелка вниз.",
+            listOf("стрелка", "вниз")),
+        SymbolItem("Σ", "Сигма (Σ)", wordHex("03A3"),
+            "Знак суммы по-гречески.",
+            listOf("сумма", "сигма", "математика")),
+        SymbolItem("π", "Пи (π)", wordHex("03C0"),
+            "Знаменитое число пи.",
+            listOf("пи", "математика", "круг")),
+        SymbolItem("Ω", "Омега (Ω)", wordHex("03A9"),
+            "Ом, знак сопротивления.",
+            listOf("ом", "сопротивление", "омега", "физика"))
+    )
+
+    // ---------- Горячие клавиши ----------
+
+    val hotkeys = listOf(
+        // Windows
+        HotkeyItem(listOf("Win"), "Открыть Пуск", "Меню со всеми программами.", "Windows",
+            listOf("пуск", "меню", "старт")),
+        HotkeyItem(listOf("Win", "D"), "Показать рабочий стол", "Сворачивает все окна разом.", "Windows",
+            listOf("рабочий стол", "свернуть", "окна")),
+        HotkeyItem(listOf("Win", "E"), "Проводник", "Открывает папки и файлы.", "Windows",
+            listOf("проводник", "папки", "файлы")),
+        HotkeyItem(listOf("Win", "L"), "Заблокировать экран", "Уходишь от компьютера — залочь.", "Windows",
+            listOf("блокировка", "пароль", "отойти")),
+        HotkeyItem(listOf("Win", "I"), "Параметры Windows", "Настройки системы.", "Windows",
+            listOf("настройки", "параметры")),
+        HotkeyItem(listOf("Alt", "Tab"), "Переключение окон", "Зажми Alt и жми Tab — прыгаешь между окнами.", "Windows",
+            listOf("переключить", "окна", "программы")),
+        HotkeyItem(listOf("Ctrl", "Shift", "Esc"), "Диспетчер задач", "Если программа зависла — снять её отсюда.", "Windows",
+            listOf("зависло", "диспетчер", "задачи")),
+        HotkeyItem(listOf("Win", "V"), "История буфера обмена", "Показывает всё, что копировал за день.", "Windows",
+            listOf("буфер", "копировал", "вставка")),
+        HotkeyItem(listOf("Win", "Shift", "S"), "Снимок экрана", "Вырезаешь кусок экрана — он в буфере, вставляй Ctrl+V.", "Windows",
+            listOf("скриншот", "скрин", "снимок", "принтскрин", "экран")),
+        // Текст
+        HotkeyItem(listOf("Ctrl", "C"), "Копировать", "Универсальная классика, работает везде.", "Текст",
+            listOf("копировать", "copy", "скопировать")),
+        HotkeyItem(listOf("Ctrl", "X"), "Вырезать", "Копирование с удалением с места.", "Текст",
+            listOf("вырезать", "cut")),
+        HotkeyItem(listOf("Ctrl", "V"), "Вставить", "Вставляет скопированное.", "Текст",
+            listOf("вставить", "paste")),
+        HotkeyItem(listOf("Ctrl", "Z"), "Отменить", "Волшебная кнопка «взять назад».", "Текст",
+            listOf("отменить", "назад", "undo")),
+        HotkeyItem(listOf("Ctrl", "Y"), "Вернуть отменённое", "Отменил лишнее — верни этой клавишей.", "Текст",
+            listOf("вернуть", "redo", "вернуть отменённое")),
+        HotkeyItem(listOf("Ctrl", "A"), "Выделить всё", "Выделяет весь текст сразу.", "Текст",
+            listOf("выделить", "всё")),
+        HotkeyItem(listOf("Ctrl", "F"), "Найти", "Поиск по тексту на странице или в документе.", "Текст",
+            listOf("найти", "поиск")),
+        HotkeyItem(listOf("Ctrl", "S"), "Сохранить", "Сохраняй почаще — word не пошаливает.", "Текст",
+            listOf("сохранить", "сейв")),
+        HotkeyItem(listOf("Ctrl", "P"), "Печать", "Открывает окно печати.", "Текст",
+            listOf("печать", "принтер", "распечатать")),
+        HotkeyItem(listOf("Ctrl", "B"), "Полужирный", "Выделяет текст жирным.", "Текст",
+            listOf("жирный", "полужирный", "болд")),
+        HotkeyItem(listOf("Ctrl", "I"), "Курсив", "Наклонный текст.", "Текст",
+            listOf("курсив", "наклонный")),
+        HotkeyItem(listOf("Ctrl", "U"), "Подчёркнутый", "Текст с подчёркиванием.", "Текст",
+            listOf("подчёркивание", "подчеркнуть")),
+        // Word
+        HotkeyItem(listOf("Ctrl", "N"), "Новый документ", "Создаёт пустой документ.", "Word",
+            listOf("новый", "документ", "создать")),
+        HotkeyItem(listOf("Ctrl", "E"), "По центру", "Выравнивание абзаца по центру.", "Word",
+            listOf("центр", "выравнивание")),
+        HotkeyItem(listOf("Ctrl", "L"), "По левому краю", "Выравнивание влево — как по умолчанию.", "Word",
+            listOf("левый", "выравнивание")),
+        HotkeyItem(listOf("Ctrl", "R"), "По правому краю", "Выравнивание вправо.", "Word",
+            listOf("правый", "выравнивание")),
+        HotkeyItem(listOf("Ctrl", "J"), "По ширине", "Растягивает строки по всей ширине.", "Word",
+            listOf("ширина", "выравнивание")),
+        HotkeyItem(listOf("Ctrl", "Enter"), "Разрыв страницы", "Текст после курсора уходит на новую страницу.", "Word",
+            listOf("разрыв", "страница", "новая страница")),
+        HotkeyItem(listOf("Ctrl", "H"), "Заменить", "Найти и заменить слово во всём документе.", "Word",
+            listOf("заменить", "замена")),
+        HotkeyItem(listOf("F7"), "Проверка орфографии", "Подчёркивает ошибки и предлагает исправления.", "Word",
+            listOf("орфография", "ошибки", "проверка")),
+        // Excel
+        HotkeyItem(listOf("Ctrl", "Shift", "L"), "Вкл/выкл фильтр", "Стрелочки фильтра на шапке таблицы.", "Excel",
+            listOf("фильтр", "таблица")),
+        HotkeyItem(listOf("Alt", "="), "Автосумма", "Складывает числа над курсором.", "Excel",
+            listOf("сумма", "посчитать", "сложить")),
+        HotkeyItem(listOf("F4"), "Закрепить ссылку", "Превращает A1 в $A$1 — ссылку, не съезжающую при копировании.", "Excel",
+            listOf("закрепить", "доллар", "ссылка", "формула")),
+        HotkeyItem(listOf("Ctrl", "T"), "Создать таблицу", "Превращает диапазон в умную таблицу.", "Excel",
+            listOf("таблица", "создать")),
+        HotkeyItem(listOf("Ctrl", ";"), "Текущая дата", "Вставляет сегодняшнюю дату в ячейку.", "Excel",
+            listOf("дата", "сегодня")),
+        HotkeyItem(listOf("Ctrl", "Shift", "4"), "Денежный формат", "Ячейка становится ценой с рублями.", "Excel",
+            listOf("деньги", "рубли", "формат", "валюта")),
+        HotkeyItem(listOf("Ctrl", "PgDn"), "Следующий лист", "Переход между листами книги.", "Excel",
+            listOf("лист", "вперёд")),
+        // PowerPoint
+        HotkeyItem(listOf("F5"), "Показ с начала", "Запускает презентацию с первого слайда.", "PowerPoint",
+            listOf("показ", "презентация", "начало")),
+        HotkeyItem(listOf("Shift", "F5"), "Показ с текущего слайда", "Не надо мотать в начало.", "PowerPoint",
+            listOf("показ", "слайд", "текущий")),
+        HotkeyItem(listOf("Ctrl", "M"), "Новый слайд", "Добавляет слайд после текущего.", "PowerPoint",
+            listOf("слайд", "добавить")),
+        HotkeyItem(listOf("Esc"), "Выйти из показа", "Заканчивает презентацию.", "PowerPoint",
+            listOf("выйти", "показ", "стоп")),
+        HotkeyItem(listOf("B"), "Чёрный экран", "Во время показа: экран гаснет, чтобы не отвлекать.", "PowerPoint",
+            listOf("чёрный", "экран", "пауза")),
+        // Интернет
+        HotkeyItem(listOf("Ctrl", "T"), "Новая вкладка", "Открывает вкладку в браузере.", "Интернет",
+            listOf("вкладка", "новая", "браузер")),
+        HotkeyItem(listOf("Ctrl", "W"), "Закрыть вкладку", "Закрывает текущую вкладку.", "Интернет",
+            listOf("закрыть", "вкладка")),
+        HotkeyItem(listOf("Ctrl", "Shift", "T"), "Вернуть вкладку", "Воскрешает только что закрытую вкладку.", "Интернет",
+            listOf("вернуть", "восстановить", "закрытую")),
+        HotkeyItem(listOf("Ctrl", "L"), "Адресная строка", "Курсор прыгает в адрес браузера.", "Интернет",
+            listOf("адрес", "ссылка", "сайт")),
+        HotkeyItem(listOf("F5"), "Обновить страницу", "Перезагружает веб-страницу.", "Интернет",
+            listOf("обновить", "перезагрузить")),
+        HotkeyItem(listOf("Ctrl", "D"), "В закладки", "Добавляет страницу в избранное.", "Интернет",
+            listOf("закладка", "избранное")),
+        // Файлы
+        HotkeyItem(listOf("F2"), "Переименовать", "Переименовывает файл или папку.", "Файлы",
+            listOf("переименовать", "имя")),
+        HotkeyItem(listOf("Delete"), "В корзину", "Удаляет файл (обратимо).", "Файлы",
+            listOf("удалить", "корзина")),
+        HotkeyItem(listOf("Shift", "Delete"), "Удалить навсегда", "Мимо корзины — без возврата, осторожно.", "Файлы",
+            listOf("навсегда", "без корзины", "стереть")),
+        HotkeyItem(listOf("Ctrl", "Shift", "N"), "Новая папка", "Создаёт папку там, где стоишь.", "Файлы",
+            listOf("папка", "создать")),
+        HotkeyItem(listOf("Alt", "Enter"), "Свойства файла", "Размер, даты и прочая информация.", "Файлы",
+            listOf("свойства", "инфо", "размер"))
+    )
+
+    // ---------- Поиск ----------
+
+    fun searchSymbols(query: String): List<SymbolItem> {
+        val q = query.trim()
+        if (q.isEmpty()) return symbols
+        return symbols.filter {
+            it.name.contains(q, ignoreCase = true) ||
+                it.char == q ||
+                it.keywords.any { k -> k.contains(q, ignoreCase = true) }
         }
-        return null
     }
 
-    fun charGuide(ch: Char): CharGuide? {
-        if (ch == ' ') return CharGuide(" ", "английская (US)", "Пробел", false, false, 4, 3)
-        val us = findIn(US_LAYOUT, ch, "английская (US)")
-        val ru = findIn(RU_LAYOUT, ch, "русская (ЙЦУКЕН)")
-        val cyr = (ch in 'а'..'я') || (ch in 'А'..'Я') || ch == 'ё' || ch == 'Ё'
-        return if (cyr) ru ?: us else us ?: ru
-    }
-
-    fun isSwitched(g: CharGuide): Boolean {
-        val cyr = (g.char[0] in 'а'..'я') || (g.char[0] in 'А'..'Я') || g.char[0] == 'ё' || g.char[0] == 'Ё'
-        return if (cyr) g.layoutName.contains("английск") else g.layoutName.contains("русск")
-    }
-
-    fun guideExplanation(g: CharGuide): String {
-        val sb = StringBuilder()
-        if (isSwitched(g)) {
-            sb.append("Переключите раскладку: зажмите Alt и, не отпуская, нажмите Shift (или Win+Space). ")
+    fun searchHotkeys(query: String, category: String): List<HotkeyItem> {
+        val q = query.trim()
+        val base = if (category == "Все") hotkeys else hotkeys.filter { it.category == category }
+        if (q.isEmpty()) return base
+        return base.filter {
+            it.title.contains(q, ignoreCase = true) ||
+                it.desc.contains(q, ignoreCase = true) ||
+                it.keywords.any { k -> k.contains(q, ignoreCase = true) }
         }
-        if (g.needShift) {
-            sb.append("Зажмите Shift и, не отпуская его, нажмите клавишу «${g.keyLabel}».")
-        } else {
-            sb.append("Нажмите клавишу «${g.keyLabel}».")
-        }
-        return sb.toString()
     }
+
+    // ---------- Советы дня ----------
+
+    private val tips = listOf(
+        "Num Lock — это лампочка на правой части клавиатуры. Без неё Alt-коды молчат: зажимаешь Alt, а цифры игнорируют.",
+        "Alt-код набирается только на правой цифровой клавиатуре. Верхний ряд цифр не считается.",
+        "Ctrl+Z работает почти везде — и даже удалённый файл можно вернуть из корзины.",
+        "Win+V помнит всё, что ты копировал за день. Включи один раз — дальше он сам.",
+        "Если шрифт поехал — вставляй через Ctrl+Shift+V: это вставка без форматирования.",
+        "Скриншот после Win+Shift+S не сохраняется в файл: он лежит в буфере, вставь Ctrl+V.",
+        "Alt+X в Word превращает любой код в символ: набрал 2192, нажал Alt+X — получил стрелку.",
+        "Win+. открывает эмодзи-панель прямо в любом тексте — и её там больше, чем кажется."
+    )
+
+    fun tipOfDay(): String = tips[Random.nextInt(tips.size)]
 }
