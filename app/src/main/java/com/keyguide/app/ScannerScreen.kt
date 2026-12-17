@@ -73,13 +73,13 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-private val Accent = Color(0xFF7C5CFF)
-private val Amber = Color(0xFFFFB84D)
-private val CardBg = Color(0xFF1C1C24)
-private val ScreenBg = Color(0xFF111116)
-private val DimText = Color(0xFF9E9EAB)
+private val Accent = Color(0xFF9B91FF)
+private val Amber = Color(0xFF9CCBFF)
+private val CardBg = Color(0xFF151B24)
+private val ScreenBg = Color(0xFF0B0E14)
+private val DimText = Color(0xFFA0A9B8)
 private val White = Color(0xFFFFFFFF)
-private val FrameColor = Color(0x667C5CFF)
+private val FrameColor = Color(0x669B91FF)
 
 data class Frag(val text: String, val box: AndroidRect)
 
