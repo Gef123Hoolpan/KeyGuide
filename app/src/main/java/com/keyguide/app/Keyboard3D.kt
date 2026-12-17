@@ -5,6 +5,8 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -50,28 +51,36 @@ private data class KeyPos(val cx: Float, val cy: Float, val w: Float)
 
 /** Раскладка клавиатуры (английские подписи, как на реальной ПК-клавиатуре). */
 private val KEY_ROWS: List<List<String>> = listOf(
-    listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-    listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"),
-    listOf("A", "S", "D", "F", "G", "H", "J", "K", "L"),
-    listOf("Z", "X", "C", "V", "B", "N", "M"),
-    listOf("CTRL", "ALT", "SHIFT", "SPACE", "ENTER")
+    listOf("ESC", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"),
+    listOf("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BACKSPACE"),
+    listOf("TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\"),
+    listOf("CAPS", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "ENTER"),
+    listOf("SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SHIFT"),
+    listOf("CTRL", "WIN", "ALT", "SPACE", "ALT", "WIN", "MENU", "CTRL")
 )
 
 private val KEY_W: Map<String, Float> = mapOf(
-    "SPACE" to 2.5f, "SHIFT" to 1.5f, "CTRL" to 1.35f, "ENTER" to 1.35f
+    "SPACE" to 6.0f, "SHIFT" to 2.2f, "CTRL" to 1.3f, "ALT" to 1.3f, "WIN" to 1.3f,
+    "MENU" to 1.3f, "BACKSPACE" to 2.0f, "ENTER" to 2.0f, "TAB" to 1.5f, "CAPS" to 1.7f,
+    "ESC" to 1.0f, "\\" to 1.5f, "=" to 1.0f, "-" to 1.0f, "[" to 1.0f, "]" to 1.0f,
+    ";" to 1.0f, "'" to 1.0f, "," to 1.0f, "." to 1.0f, "/" to 1.0f, "`" to 1.0f
 ).withDefault { 1f }
 
 private val KEY_LABEL: Map<String, String> = mapOf(
     "CTRL" to "Ctrl", "ALT" to "Alt", "SHIFT" to "Shift",
     "SPACE" to "Space", "ENTER" to "Enter", "WIN" to "Win",
-    "TAB" to "Tab", "ESC" to "Esc", "CAPS" to "Caps", "FN" to "Fn", "NUM" to "Num"
+    "TAB" to "Tab", "ESC" to "Esc", "CAPS" to "Caps", "FN" to "Fn", "NUM" to "Num",
+    "BACKSPACE" to "Bksp", "MENU" to "Menu", "\\" to "\\", "`" to "`",
+    "F1" to "F1", "F2" to "F2", "F3" to "F3", "F4" to "F4", "F5" to "F5",
+    "F6" to "F6", "F7" to "F7", "F8" to "F8", "F9" to "F9", "F10" to "F10",
+    "F11" to "F11", "F12" to "F12"
 )
 
 /** Вычисляем позиции клавиш (доля 0..1 по строке), чтобы камера могла центрироваться на нужной. */
 private fun keyPositions(): Map<String, KeyPos> {
     val pos = mutableMapOf<String, KeyPos>()
     var cy = 0f
-    val rowGap = 0.22f
+    val rowGap = 0.15f
     for (row in KEY_ROWS) {
         var total = 0f
         for (k in row) {
@@ -89,7 +98,7 @@ private fun keyPositions(): Map<String, KeyPos> {
     return pos.toMap()
 }
 
-/** 3D-клавиатура: обзорный вид → крупный план на нужную клавишу → подсветка последовательности.
+/** 3D-клавиатура: обзорный вид → крупный план на нужную клавишу → подсветка последовательности → практика.
  *
  * keys      — последовательность клавиш для демонстрации
  * layout    — нужная раскладка ("Английская"/"Русская"/"Любая")
@@ -97,9 +106,9 @@ private fun keyPositions(): Map<String, KeyPos> {
  * onBack    — выход на предыдущий экран
  *
  * Реализовано средствами Compose (graphicsLayer), без нативных библиотек и тяжёлых ресурсов:
- * — псевдо-объёмные клавиши (верхняя грань + боковая)
- * — анимация камеры (отдалённо → крупным планом на активную клавишу)
- * — поочерёдная подсветка и режим практики
+ * — настоящие объёмные клавиши (верхняя грань + передняя грань + боковые)
+ * — анимация камеры (отдалённо → крупным планом на активную клавишу) с пружинной физикой
+ * — поочерёдная подсветка и режим практики с тактильной отдачей
  * — ресурсы освобождаются автоматически при уходе с экрана (LaunchedEffect отменяется)
  */
 @Composable
@@ -121,6 +130,7 @@ fun Keyboard3D(
     var flashBad by remember { mutableStateOf<String?>(null) }
     var activeKey by remember { mutableStateOf<String?>(null) }
     var camZoom by remember { mutableStateOf(0f) } // 0 = обзор, 1 = крупный план
+    var camRotationX by remember { mutableStateOf(18f) } // угол наклона камеры
 
     // Анимация демонстрации: обзор → крупно на клавишу → обзор, по очереди
     LaunchedEffect(keys) {
@@ -132,23 +142,26 @@ fun Keyboard3D(
         flashBad = null
         activeKey = null
         camZoom = 0f
+        camRotationX = 18f
         if (keys.isEmpty()) {
             phase = 3
             return@LaunchedEffect
         }
-        delay(700)
+        delay(800)
         var i = 0
         while (i < keys.size) {
             demoIndex = i
             activeKey = keys[i]
             pressedKey = keys[i]
             camZoom = 1f // крупным планом на текущую клавишу
+            camRotationX = 28f // более крутой угол в зуме
             vibrate(context)
-            delay(750)
+            delay(900)
             pressedKey = null
             camZoom = 0f // обратно обзор
+            camRotationX = 18f
             activeKey = null
-            delay(220)
+            delay(300)
             i++
         }
         demoIndex = keys.size
@@ -158,7 +171,7 @@ fun Keyboard3D(
     // Сброс мигания при смене фазы/клавиши
     LaunchedEffect(phase, flashGood, flashBad) {
         if (phase == 1 || phase == 2) {
-            delay(250)
+            delay(300)
             if (phase == 1 || phase == 2) {
                 flashGood = null
                 flashBad = null
@@ -166,16 +179,30 @@ fun Keyboard3D(
         }
     }
 
-    val scale by animateFloatAsState(if (camZoom > 0.5f) 1.05f else 0.82f, tween(350))
+    // Пружинные анимации для плавной камеры
+    val scale by animateFloatAsState(
+        targetValue = if (camZoom > 0.5f) 1.15f else 0.75f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+    )
+
+    val rotationX by animateFloatAsState(
+        targetValue = camRotationX,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioHighBouncy, stiffness = Spring.StiffnessMediumLow)
+    )
 
     // Смещение камеры, чтобы активная клавиша оказалась у центра
     val offsetX by animateFloatAsState(
-        activeKey?.let { positions[it]?.cx }?.let { -(it - 0.5f) * 560f } ?: 0f,
-        tween(350)
+        targetValue = activeKey?.let { positions[it]?.cx }?.let { -(it - 0.5f) * 680f } ?: 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
     )
     val offsetY by animateFloatAsState(
-        activeKey?.let { positions[it]?.cy }?.let { -(it * 130f - 260f) } ?: 0f,
-        tween(350)
+        targetValue = activeKey?.let { positions[it]?.cy }?.let { -(it * 160f - 320f) } ?: 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+    )
+
+    val cameraDistance by animateFloatAsState(
+        targetValue = if (camZoom > 0.5f) 1800f else 3500f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
     )
 
     val onKey: (String) -> Unit = { k ->
@@ -187,11 +214,13 @@ fun Keyboard3D(
                 practiceIndex++
                 activeKey = k
                 camZoom = 1f
+                camRotationX = 28f
                 vibrate(context)
                 if (practiceIndex >= keys.size) {
                     phase = 2
                     activeKey = null
                     camZoom = 0f
+                    camRotationX = 18f
                 }
             } else {
                 flashBad = k
@@ -207,6 +236,7 @@ fun Keyboard3D(
         pressedKey = null
         activeKey = null
         camZoom = 0f
+        camRotationX = 18f
         phase = 0
     }
 
@@ -229,7 +259,7 @@ fun Keyboard3D(
         val stepText = when {
             phase == 0 -> if (keys.isEmpty()) "Клавиши не распознаны"
                 else "Смотри: показываю, что нажимать (${demoIndex + 1} из ${keys.size})"
-            phase == 1 -> "Твоя очередь! Жми подсвеченную клавишу (${practiceIndex} из ${keys.size})"
+            phase == 1 -> "Твоя очередь! Жми подсвеченную клавишу (${practiceIndex + 1} из ${keys.size})"
             phase == 2 -> "Готово! Повтори на настоящей клавиатуре"
             else -> "Клавиши не распознаны — используй клавиатуру ниже как подсказку"
         }
@@ -253,30 +283,30 @@ fun Keyboard3D(
 
         Spacer(Modifier.height(10.dp))
 
-        // Сама 3D-клавиатура
+        // Сама 3D-клавиатура с настоящим объёмом
         Box(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF151820))
-                .padding(10.dp)
+                .background(Color(0xFF0D0D14))
+                .padding(12.dp)
                 .graphicsLayer {
-                    rotationX = 18f
-                    cameraDistance = 3200f
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = offsetX
-                    translationY = offsetY
+                    this.rotationX = rotationX
+                    this.cameraDistance = cameraDistance
+                    this.scaleX = scale
+                    this.scaleY = scale
+                    this.translationX = offsetX
+                    this.translationY = offsetY
                 }
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 KEY_ROWS.forEach { rowKeys ->
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         rowKeys.forEach { k ->
@@ -417,32 +447,118 @@ private fun Key3DTile(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val scale by animateFloatAsState(if (active) 1.08f else 1f, tween(100))
-    val face = when {
-        good -> Color(0xFF46B450)
-        bad -> Color(0xFFC7483F)
-        target -> KGColors.amber
-        active -> Color(0xFF7C5CFF)
-        else -> Color(0xFF2B303B)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    
+    val keyScale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else if (active) 1.06f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+    )
+
+    val faceTop: Color
+    val faceFront: Color
+    val faceSide: Color
+    val labelColor: Color
+    val showGlow: Boolean
+    
+    when {
+        good -> {
+            faceTop = Color(0xFF4ADE80)
+            faceFront = Color(0xFF22C55E)
+            faceSide = Color(0xFF16A34A)
+            labelColor = Color(0xFF052E16)
+            showGlow = true
+        }
+        bad -> {
+            faceTop = Color(0xFFF87171)
+            faceFront = Color(0xFFEF4444)
+            faceSide = Color(0xFFDC2626)
+            labelColor = Color(0xFF450A0A)
+            showGlow = false
+        }
+        target -> {
+            faceTop = KGColors.amber
+            faceFront = Color(0xFFD97706)
+            faceSide = Color(0xFFB45309)
+            labelColor = Color(0xFF451A03)
+            showGlow = true
+        }
+        active -> {
+            faceTop = Color(0xFFA78BFA)
+            faceFront = Color(0xFF8B5CF6)
+            faceSide = Color(0xFF7C3AED)
+            labelColor = Color(0xFF1E1B3A)
+            showGlow = true
+        }
+        else -> {
+            faceTop = Color(0xFF3D3D4C)
+            faceFront = Color(0xFF26262F)
+            faceSide = Color(0xFF1A1A22)
+            labelColor = KGColors.white
+            showGlow = false
+        }
     }
+    
     val label = KEY_LABEL[keyId] ?: keyId
+    val isWide = label.length > 3
 
     Box(
         modifier
-            .scale(scale)
-            .clip(RoundedCornerShape(9.dp))
-            .background(Brush.verticalGradient(listOf(face.copy(alpha = 0.9f), face)))
-            .shadow(if (active) 3.dp else 6.dp, RoundedCornerShape(9.dp))
-            .clickable(enabled = enabled) { onClick() }
-            .height(44.dp),
-        contentAlignment = Alignment.Center
+            .scale(keyScale)
+            .clip(RoundedCornerShape(10.dp))
+            .background(faceSide) // боковые грани видны по краям
+            .padding(bottom = 4.dp) // толщина клавиши
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null) { onClick() }
+            .height(48.dp)
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Верхняя грань клавиши (с градиентом)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .height(44.dp)
+                .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                .background(Brush.verticalGradient(
+                    listOf(
+                        faceTop.copy(alpha = if (showGlow) 1f else 0.95f),
+                        faceTop.copy(alpha = 0.7f)
+                    )
+                ))
+        ) {
+            // Блеск при подсветке
+            if (showGlow && (target || active || good)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                        .background(Brush.radialGradient(
+                            center = androidx.compose.ui.graphics.Center(0.5f, 0.3f),
+                            radius = 0.8f,
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.25f),
+                                Color.Transparent
+                            )
+                        ))
+                )
+            }
+        }
+        
+        // Передняя грань с надписью
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .offset(y = 40.dp)
+                .height(8.dp)
+                .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                .background(Brush.verticalGradient(listOf(faceFront, faceSide))),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
                 label,
-                color = if (good || bad || target || active) Color(0xFF12141A) else KGColors.white,
-                fontSize = if (label.length > 2) 10.sp else 14.sp,
-                fontWeight = FontWeight.Bold
+                color = labelColor,
+                fontSize = if (isWide) 9.sp else 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
         }
     }
@@ -452,10 +568,10 @@ private fun vibrate(context: Context) {
     try {
         val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            v.vibrate(VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE))
+            v.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
         } else {
             @Suppress("DEPRECATION")
-            v.vibrate(35)
+            v.vibrate(40)
         }
     } catch (t: Throwable) {
     }

@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.sp
 fun HomeScreen(
     query: String,
     onQueryChange: (String) -> Unit,
-    onOpenSymbols: () -> Unit,
-    onOpenHotkeys: () -> Unit,
+    onOpenSymbols: (SymbolItem? = null) -> Unit,
+    onOpenHotkeys: (HotkeyItem? = null) -> Unit,
     onOpenScanner: () -> Unit
 ) {
     Column(
@@ -76,7 +76,7 @@ fun HomeScreen(
                             SectionHeader("Команды")
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
                                 hks.take(3).forEach { hk ->
-                                    PressCard(onClick = onOpenHotkeys) {
+                                    PressCard(onClick = { onOpenHotkeys(hk) }) {
                                         Column(Modifier.padding(12.dp)) {
                                             KeyCombo(hk.keys)
                                             Text(
@@ -105,7 +105,7 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 syms.take(8).forEach { s ->
-                                    PressCard(onClick = onOpenSymbols) {
+                                    PressCard(onClick = { onOpenSymbols(s) }) {
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier.padding(12.dp)
@@ -137,7 +137,8 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         KGRepo.popular.forEach { c ->
-                            PressCard(onClick = { onQueryChange(c); onOpenSymbols() }) {
+                            val symbol = KGRepo.symbols.firstOrNull { it.char == c }
+                            PressCard(onClick = { onOpenSymbols(symbol) }) {
                                 Box(
                                     Modifier.size(56.dp),
                                     contentAlignment = Alignment.Center
@@ -152,14 +153,14 @@ fun HomeScreen(
 
             Appear(3) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 18.dp)) {
-                    PressCard(onClick = onOpenSymbols) {
+                    PressCard(onClick = { onOpenSymbols(null) }) {
                         Column(Modifier.padding(16.dp)) {
                             Text("✦", color = KGColors.accent, fontSize = 20.sp)
                             Text("Символы", color = KGColors.white, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                             Text("Собака, рубль, градус и ещё 30 знаков — с пошаговыми комбинациями клавиш.", color = KGColors.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
-                    PressCard(onClick = onOpenHotkeys) {
+                    PressCard(onClick = { onOpenHotkeys(null) }) {
                         Column(Modifier.padding(16.dp)) {
                             Text("⚡", color = KGColors.amber, fontSize = 20.sp)
                             Text("Горячие клавиши", color = KGColors.white, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))

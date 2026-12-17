@@ -462,10 +462,15 @@ private fun HKTrainer(req: HKBoardReq, onClose: () -> Unit) {
 fun HotkeysScreen(
     query: String,
     onQueryChange: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    initialHotkey: HotkeyItem? = null
 ) {
     var category by remember { mutableStateOf("Все") }
-    var showKeyboard by remember { mutableStateOf<HotkeyItem?>(null) }
+    var showKeyboard by remember { mutableStateOf<HotkeyItem?>(initialHotkey) }
+    
+    LaunchedEffect(initialHotkey) {
+        showKeyboard = initialHotkey
+    }
 
     showKeyboard?.let { hk ->
         Keyboard3D(

@@ -24,9 +24,16 @@ import androidx.compose.ui.unit.sp
 fun SymbolsScreen(
     query: String,
     onQueryChange: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    initialSymbol: SymbolItem? = null
 ) {
-    var selected by remember { mutableStateOf<SymbolItem?>(null) }
+    var selected by remember { mutableStateOf<SymbolItem?>(initialSymbol) }
+    
+    // Если передан initialSymbol, сразу открываем его детальный вид
+    LaunchedEffect(initialSymbol) {
+        selected = initialSymbol
+    }
+    
     val sel = selected
     if (sel != null) {
         SymbolDetail(symbol = sel, onBack = { selected = null })

@@ -20,27 +20,37 @@ class MainActivity : ComponentActivity() {
 fun KGApp() {
     var screen by remember { mutableStateOf(KGScreen.Home) }
     var query by remember { mutableStateOf("") }
+    var selectedSymbol by remember { mutableStateOf<SymbolItem?>(null) }
+    var selectedHotkey by remember { mutableStateOf<HotkeyItem?>(null) }
 
     when (screen) {
         KGScreen.Home -> HomeScreen(
             query = query,
             onQueryChange = { query = it },
-            onOpenSymbols = { screen = KGScreen.Symbols },
-            onOpenHotkeys = { screen = KGScreen.Hotkeys },
+            onOpenSymbols = { symbol ->
+                selectedSymbol = symbol
+                screen = KGScreen.Symbols
+            },
+            onOpenHotkeys = { hotkey ->
+                selectedHotkey = hotkey
+                screen = KGScreen.Hotkeys
+            },
             onOpenScanner = { screen = KGScreen.Scanner }
         )
         KGScreen.Symbols -> SymbolsScreen(
             query = query,
             onQueryChange = { query = it },
-            onBack = { screen = KGScreen.Home; query = "" }
+            onBack = { screen = KGScreen.Home; query = ""; selectedSymbol = null },
+            initialSymbol = selectedSymbol
         )
         KGScreen.Hotkeys -> HotkeysScreen(
             query = query,
             onQueryChange = { query = it },
-            onBack = { screen = KGScreen.Home; query = "" }
+            onBack = { screen = KGScreen.Home; query = ""; selectedHotkey = null },
+            initialHotkey = selectedHotkey
         )
         KGScreen.Scanner -> ScannerScreen(
-            onSymbol = { symbol -> screen = KGScreen.Symbols; query = symbol },
+            onSymbol = { symbol -> screen = KGScreen.Symbols; query = symbol; selectedSymbol = null },
             onBack = { screen = KGScreen.Home; query = "" }
         )
     }
