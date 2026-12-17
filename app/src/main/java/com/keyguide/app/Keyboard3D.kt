@@ -90,11 +90,11 @@ private val KEY_LABELS: Map<String, String> = mapOf(
 // Полная раскладка: F-ряд, основной блок, навигация, стрелки и NumPad.
 private val KEY_ROWS: List<List<String>> = listOf(
     listOf("ESC", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "PRTSC", "SCROLL", "PAUSE"),
-    listOf("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BACKSPACE", "INSERT", "HOME", "PAGEUP", "NUM", "NUMDIV", "NUMMUL", "NUMSUB"),
-    listOf("TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\", "DELETE", "END", "PAGEDOWN", "NUM7", "NUM8", "NUM9", "NUMADD"),
-    listOf("CAPS", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "ENTER", "NUM4", "NUM5", "NUM6", "NUMADD"),
-    listOf("SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SHIFT_R", "UP", "NUM1", "NUM2", "NUM3", "NUMENTER"),
-    listOf("CTRL", "WIN", "ALT", "SPACE", "ALTGR", "MENU", "CTRL_R", "LEFT", "DOWN", "RIGHT", "NUM0", "NUMDOT")
+    listOf("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BACKSPACE", "GAP", "INSERT", "HOME", "PAGEUP", "GAP", "NUM", "NUMDIV", "NUMMUL", "NUMSUB"),
+    listOf("TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\", "GAP", "DELETE", "END", "PAGEDOWN", "GAP", "NUM7", "NUM8", "NUM9", "NUMADD"),
+    listOf("CAPS", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "ENTER", "GAP", "NUM4", "NUM5", "NUM6", "NUMADD"),
+    listOf("SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SHIFT_R", "GAP", "UP", "GAP", "NUM1", "NUM2", "NUM3", "NUMENTER"),
+    listOf("CTRL", "WIN", "ALT", "SPACE", "ALTGR", "MENU", "CTRL_R", "GAP", "LEFT", "DOWN", "RIGHT", "GAP", "NUM0", "NUMDOT")
 )
 
 private val TROUBLE: List<String> = listOf(
@@ -279,25 +279,29 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
                     ) {
                         rowKeys.forEach { k ->
                             val w = when (k) {
-                                "SPACE" -> 2.4f
-                                "SHIFT" -> 1.4f
-                                "CTRL", "ENTER", "BACKSPACE", "DELETE", "SHIFT_R", "CTRL_R" -> 1.3f
-                                "TAB", "CAPS", "SHIFT" -> 1.5f
-                                "SPACE" -> 3.8f
+                                "SPACE" -> 4.0f
+                                "SHIFT", "SHIFT_R" -> 1.7f
+                                "CTRL", "CTRL_R", "ENTER", "BACKSPACE", "DELETE" -> 1.35f
+                                "TAB", "CAPS" -> 1.5f
+                                "GAP" -> 0.35f
                                 else -> 1f
                             }
-                            val target = (phase == 0 && demoIndex < keys.size && keys[demoIndex] == k) ||
-                                (phase == 1 && practiceIndex < keys.size && keys[practiceIndex] == k)
-                            Key3D(
-                                modifier = Modifier.weight(w),
-                                keyId = k,
-                                highlight = target,
-                                pressed = pressedKey == k,
-                                green = flashGreen == k,
-                                red = flashRed == k,
-                                enabled = phase == 1,
-                                onClick = { onKey(k) }
-                            )
+                            if (k == "GAP") {
+                                Spacer(Modifier.weight(w).height(45.dp))
+                            } else {
+                                val target = (phase == 0 && demoIndex < keys.size && keys[demoIndex] == k) ||
+                                    (phase == 1 && practiceIndex < keys.size && keys[practiceIndex] == k)
+                                Key3D(
+                                    modifier = Modifier.weight(w),
+                                    keyId = k,
+                                    highlight = target,
+                                    pressed = pressedKey == k,
+                                    green = flashGreen == k,
+                                    red = flashRed == k,
+                                    enabled = phase == 1,
+                                    onClick = { onKey(k) }
+                                )
+                            }
                         }
                     }
                 }
