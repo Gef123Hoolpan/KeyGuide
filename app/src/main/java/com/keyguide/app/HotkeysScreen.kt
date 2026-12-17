@@ -462,14 +462,18 @@ private fun HKTrainer(req: HKBoardReq, onClose: () -> Unit) {
 fun HotkeysScreen(
     query: String,
     onQueryChange: (String) -> Unit,
+    initialCategory: String = "Все",
+    initialHotkey: HotkeyItem? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    var category by remember { mutableStateOf("Все") }
-    var board by remember { mutableStateOf<HKBoardReq?>(null) }
+    var category by remember(initialCategory) { mutableStateOf(initialCategory) }
+    var board by remember(initialHotkey) {
+        mutableStateOf(initialHotkey?.let { hotkeyToSteps(it.keys) })
+    }
 
-    board?.let { req ->
-        HKTrainer(req = req, onClose = { board = null })
+    board?.let { steps ->
+        Keyboard3D(steps = steps, onBack = { board = null })
         return
     }
 
@@ -523,11 +527,11 @@ fun HotkeysScreen(
             ) {
                 items(list) { hk ->
                     PressCard(onClick = {
-                        val req = hkBuildSteps(hk.keys)
-                        if (req != null) {
-                            board = req
+                        val steps = hotkeyToSteps(hk.keys)
+                        if (steps.isNotEmpty()) {
+                            board = steps
                         } else {
-                            Toast.makeText(context, "Эту комбинацию пока не показать на клавиатуре", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Для этой команды пока нет схемы клавиатуры", Toast.LENGTH_SHORT).show()
                         }
                     }) {
                         Column(Modifier.padding(14.dp)) {

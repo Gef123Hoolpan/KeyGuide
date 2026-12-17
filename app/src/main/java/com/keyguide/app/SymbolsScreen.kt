@@ -24,9 +24,12 @@ import androidx.compose.ui.unit.sp
 fun SymbolsScreen(
     query: String,
     onQueryChange: (String) -> Unit,
+    initialSymbol: String? = null,
     onBack: () -> Unit
 ) {
-    var selected by remember { mutableStateOf<SymbolItem?>(null) }
+    var selected by remember(initialSymbol) {
+        mutableStateOf(initialSymbol?.let { value -> KGRepo.symbols.firstOrNull { it.char == value } })
+    }
     val sel = selected
     if (sel != null) {
         SymbolDetail(symbol = sel, onBack = { selected = null })

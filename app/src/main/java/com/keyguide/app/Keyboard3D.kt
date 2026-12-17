@@ -165,6 +165,19 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
                     "ctrl", "control" -> "CTRL"
                     "space", "пробел" -> "SPACE"
                     "enter" -> "ENTER"
+                    "delete", "del" -> "DELETE"
+                    "page up", "pgup", "pageup" -> "PAGEUP"
+                    "page down", "pgdn", "pagedown" -> "PAGEDOWN"
+                    "home" -> "HOME"
+                    "end" -> "END"
+                    "insert", "ins" -> "INSERT"
+                    "print screen", "prtsc", "prtscr" -> "PRTSC"
+                    "scroll lock", "scroll" -> "SCROLL"
+                    "pause", "break" -> "PAUSE"
+                    "left" -> "LEFT"
+                    "right" -> "RIGHT"
+                    "up" -> "UP"
+                    "down" -> "DOWN"
                     else -> label.uppercase(Locale.ROOT)
                 }
                 listOf(step.copy(label = id))

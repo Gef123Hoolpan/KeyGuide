@@ -27,6 +27,19 @@ data class HotkeyItem(
     val keywords: List<String>
 )
 
+/** Превращает сочетание в упорядоченные шаги: модификаторы удерживаются до последней клавиши. */
+fun hotkeyToSteps(keys: List<String>): List<KeyStep> {
+    val modifiers = setOf("ctrl", "control", "shift", "alt", "win", "windows")
+    return keys.mapIndexed { index, key ->
+        val hold = index < keys.lastIndex && key.trim().lowercase() in modifiers
+        KeyStep(
+            label = key,
+            hold = hold,
+            note = if (hold) "Зажми и держи" else "Нажми последней"
+        )
+    }
+}
+
 /** Экраны приложения. */
 enum class KGScreen { Home, Symbols, Hotkeys, Scanner }
 
