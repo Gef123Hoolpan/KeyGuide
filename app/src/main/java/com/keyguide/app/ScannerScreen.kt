@@ -1,10 +1,10 @@
 package com.keyguide.app
 
-import androidx.compose.foundation.layout.width
-import android.content.Intent
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.provider.MediaStore
+import android.graphics.Rect as AndroidRect
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,7 +14,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -28,9 +27,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,7 +72,6 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
-import android.graphics.Rect as AndroidRect
 
 private val Accent = Color(0xFF7C5CFF)
 private val Amber = Color(0xFFFFB84D)
@@ -82,7 +80,6 @@ private val ScreenBg = Color(0xFF111116)
 private val DimText = Color(0xFF9E9EAB)
 private val White = Color(0xFFFFFFFF)
 private val FrameColor = Color(0x667C5CFF)
-private val FrameHit = Color(0xCCFFFFFF)
 
 data class Frag(val text: String, val box: AndroidRect)
 
@@ -93,6 +90,19 @@ private fun downscale(source: Bitmap, maxSize: Int = 1280): Bitmap {
     val w = (source.width * k).roundToInt().coerceAtLeast(1)
     val h = (source.height * k).roundToInt().coerceAtLeast(1)
     return Bitmap.createScaledBitmap(source, w, h, true)
+}
+
+private fun decodeScaled(context: Context, uri: Uri, maxSize: Int = 1600): Bitmap? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSize) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+    } catch (e: Exception) {
+        null
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,24 +132,27 @@ fun ScannerScreen(onBack: () -> Unit, onSymbol: (String) -> Unit) {
         fragments = emptyList()
         visibleCount = 0
         marker = null
-        recognizer.process(InputImage.fromBitmap(bmp, 0))
-            .addOnSuccessListener { result ->
-                val found = mutableListOf<Frag>()
-                for (block in result.textBlocks) {
-                    for (line in block.lines) {
-                        if (line.text.isNotBlank()) {
-                            val rect = line.boundingBox ?: AndroidRect()
-                            found.add(Frag(line.text, rect))
+        runCatching {
+            recognizer.process(InputImage.fromBitmap(bmp, 0))
+                .addOnSuccessListener { result ->
+                    val found = mutableListOf<Frag>()
+                    for (block in result.textBlocks) {
+                        for (line in block.lines) {
+                            if (line.text.isNotBlank()) {
+                                found.add(Frag(line.text, line.boundingBox ?: AndroidRect()))
+                            }
                         }
                     }
+                    fragments = found
+                    scanning = false
                 }
-                fragments = found
-                scanning = false
-            }
-            .addOnFailureListener {
-                scanning = false
-                Toast.makeText(context, "Не получилось распознать — попробуйте другой снимок", Toast.LENGTH_SHORT).show()
-            }
+                .addOnFailureListener {
+                    scanning = false
+                    Toast.makeText(context, "Не получилось распознать — попробуйте другой снимок", Toast.LENGTH_SHORT).show()
+                }
+        }.onFailure {
+            scanning = false
+        }
     }
 
     LaunchedEffect(fragments) {
@@ -150,8 +163,8 @@ fun ScannerScreen(onBack: () -> Unit, onSymbol: (String) -> Unit) {
         }
     }
 
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val shot = res.data?.extras?.get("data") as? Bitmap
+    // Снимок приходит прямо в память: ничего не сохраняется на диск и не попадает в галерею
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { shot ->
         if (shot != null) {
             bitmap = downscale(shot)
         } else {
@@ -161,7 +174,7 @@ fun ScannerScreen(onBack: () -> Unit, onSymbol: (String) -> Unit) {
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+        val decoded = decodeScaled(context, uri)
         if (decoded != null) {
             bitmap = downscale(decoded)
         } else {
@@ -219,7 +232,7 @@ fun ScannerScreen(onBack: () -> Unit, onSymbol: (String) -> Unit) {
                 Button(
                     onClick = {
                         try {
-                            cameraLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
+                            cameraLauncher.launch(null)
                         } catch (e: Exception) {
                             Toast.makeText(context, "Камера недоступна", Toast.LENGTH_SHORT).show()
                         }
@@ -281,7 +294,7 @@ fun ScannerScreen(onBack: () -> Unit, onSymbol: (String) -> Unit) {
                     )
                 }
 
-                Canvas(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     val s = fit.first
                     if (s <= 0f) return@Canvas
                     fragments.take(visibleCount).forEach { f ->
@@ -301,7 +314,7 @@ fun ScannerScreen(onBack: () -> Unit, onSymbol: (String) -> Unit) {
                 }
 
                 if (scanning) {
-                    Canvas(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                         val y = scanY * size.height
                         drawLine(Accent, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
                         drawLine(
@@ -313,7 +326,7 @@ fun ScannerScreen(onBack: () -> Unit, onSymbol: (String) -> Unit) {
                     }
                 }
 
-                Canvas(Modifier.fillMaxSize()) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     marker?.let { m ->
                         val r = 14f + pulseT * 26f
                         drawCircle(
@@ -329,7 +342,7 @@ fun ScannerScreen(onBack: () -> Unit, onSymbol: (String) -> Unit) {
                 marker?.let { m ->
                     val bmp = bitmap
                     if (bmp != null && imageBitmap != null) {
-                        Canvas(Modifier.fillMaxSize()) {
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                             val s = fit.first
                             if (s <= 0f) return@Canvas
                             val loupeR = 56.dp.toPx()
@@ -383,7 +396,7 @@ fun ScannerScreen(onBack: () -> Unit, onSymbol: (String) -> Unit) {
                 OutlinedButton(
                     onClick = {
                         try {
-                            cameraLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE))
+                            cameraLauncher.launch(null)
                         } catch (e: Exception) {
                             Toast.makeText(context, "Камера недоступна", Toast.LENGTH_SHORT).show()
                         }
