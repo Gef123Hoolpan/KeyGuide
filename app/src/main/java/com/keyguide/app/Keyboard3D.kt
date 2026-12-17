@@ -103,6 +103,7 @@ private val KEY_ROWS: List<List<String>> = listOf(
 )
 
 private val NAV_ROWS: List<List<String>> = listOf(
+    listOf("PRTSC", "SCROLL", "PAUSE"),
     listOf("INSERT", "HOME", "PAGEUP"),
     listOf("DELETE", "END", "PAGEDOWN"),
     listOf("UP"),
@@ -112,7 +113,7 @@ private val NAV_ROWS: List<List<String>> = listOf(
 private val NUM_ROWS: List<List<String>> = listOf(
     listOf("NUM", "NUMDIV", "NUMMUL", "NUMSUB"),
     listOf("NUM7", "NUM8", "NUM9", "NUMADD"),
-    listOf("NUM4", "NUM5", "NUM6", "NUMADD"),
+    listOf("NUM4", "NUM5", "NUM6"),
     listOf("NUM1", "NUM2", "NUM3", "NUMENTER"),
     listOf("NUM0", "NUMDOT")
 )
