@@ -29,7 +29,7 @@ fun KGApp() {
             query = query,
             onQueryChange = { query = it },
             onOpenSymbols = { query = ""; symbolToOpen = null; screen = KGScreen.Symbols },
-            onOpenSymbol = { symbol -> query = ""; symbolToOpen = symbol; screen = KGScreen.Symbols },
+            onOpenSymbol = { symbol -> query = symbol; symbolToOpen = symbol; screen = KGScreen.Symbols },
             onOpenHotkeys = { query = ""; hotkeyToOpen = null; hotkeyCategory = "Все"; screen = KGScreen.Hotkeys },
             onOpenHotkey = { hotkey -> query = ""; hotkeyToOpen = hotkey; hotkeyCategory = hotkey.category; screen = KGScreen.Hotkeys },
             onOpenOffice = { category -> query = ""; hotkeyToOpen = null; hotkeyCategory = category; screen = KGScreen.Hotkeys },
@@ -49,7 +49,7 @@ fun KGApp() {
             onBack = { screen = KGScreen.Home; query = ""; hotkeyToOpen = null; hotkeyCategory = "Все" }
         )
         KGScreen.Scanner -> ScannerScreen(
-            onSymbol = { symbol -> screen = KGScreen.Symbols; query = ""; symbolToOpen = symbol },
+            onSymbol = { symbol -> screen = KGScreen.Symbols; query = symbol; symbolToOpen = symbol },
             onBack = { screen = KGScreen.Home; query = "" }
         )
     }

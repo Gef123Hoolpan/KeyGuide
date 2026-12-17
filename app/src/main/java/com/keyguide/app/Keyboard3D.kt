@@ -221,8 +221,10 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
                     "pause", "break" -> "PAUSE"
                     "left" -> "LEFT"
                     "right" -> "RIGHT"
-                    "up" -> "UP"
-                    "down" -> "DOWN"
+                    "up", "arrowup", "arrow up" -> "UP"
+                    "down", "arrowdown", "arrow down" -> "DOWN"
+                    "arrowleft", "arrow left" -> "LEFT"
+                    "arrowright", "arrow right" -> "RIGHT"
                     else -> label.uppercase(Locale.ROOT)
                 }
                 listOf(step.copy(label = id))
