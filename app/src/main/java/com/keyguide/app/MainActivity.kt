@@ -40,7 +40,7 @@ fun KGApp() {
             onBack = { screen = KGScreen.Home; query = "" }
         )
         KGScreen.Scanner -> ScannerScreen(
-            onSymbol = { },
+            onSymbol = { symbol -> screen = KGScreen.Symbols; query = symbol },
             onBack = { screen = KGScreen.Home; query = "" }
         )
     }
