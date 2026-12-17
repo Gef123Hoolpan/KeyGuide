@@ -1,91 +1,125 @@
 package com.keyguide.app
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Экран горячих клавиш: поиск, чипы-категории и список комбинаций на 3D-клавишах. */
 @Composable
-fun HotkeysScreen(onBack: () -> Unit, initialQuery: String = "") {
-    var query by remember { mutableStateOf(initialQuery) }
-    var catId by remember { mutableStateOf("all") }
+fun HotkeysScreen(onBack: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Все") }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
-        TopRow("Горячие клавиши", onBack)
-        Spacer(Modifier.height(12.dp))
-        SearchBar(
-            value = query,
-            onValueChange = { query = it },
-            hint = "Например: скопировать, скриншот, Excel…"
-        )
-        Spacer(Modifier.height(12.dp))
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Chip("Все", catId == "all") { catId = "all" } }
-            items(KGData.Hotkeys) { c ->
-                Chip(c.title, catId == c.id) { catId = c.id }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-
-        val visibleCats = if (catId == "all") KGData.Hotkeys else KGData.Hotkeys.filter { it.id == catId }
-        val hasResults = query.isBlank() || visibleCats.any { cat ->
-            cat.items.any { hk ->
-                matches(
-                    query,
-                    hk.title + " " + hk.desc + " " + hk.keys.joinToString(" ") + " " + hk.keywords.joinToString(" ")
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(KGColors.bg)
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp)) {
+            Spacer(Modifier.height(18.dp))
+            TopRow("Горячие клавиши", onBack)
+            Spacer(Modifier.height(14.dp))
+            Appear(0) {
+                SearchBar(
+                    value = query,
+                    onValueChange = { query = it },
+                    hint = "Например: скриншот, копировать…"
                 )
             }
-        }
-
-        if (!hasResults) {
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "Не нашёл ничего по запросу. Попробуй другое слово: «скопировать», «скриншот», «выравнивание».",
-                color = KGColors.dim,
-                fontSize = 14.sp
-            )
-        }
-
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            visibleCats.forEach { cat ->
-                val items = cat.items.filter { hk ->
-                    query.isBlank() || matches(
-                        query,
-                        hk.title + " " + hk.desc + " " + hk.keys.joinToString(" ") + " " + hk.keywords.joinToString(" ")
-                    )
+            Spacer(Modifier.height(12.dp))
+            Appear(1) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    KGRepo.categories.forEach { cat ->
+                        Chip(text = cat, selected = cat == category) { category = cat }
+                    }
                 }
-                if (items.isEmpty()) return@forEach
-                Spacer(Modifier.height(8.dp))
-                SectionHeader(cat.title, cat.subtitle)
-                Spacer(Modifier.height(10.dp))
-                items.forEachIndexed { i, hk ->
-                    Appear(i) {
-                        PressCard(onClick = null) {
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+
+        val results = remember(query, category) { KGRepo.searchHotkeys(query, category) }
+
+        if (results.isEmpty()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("🤷", fontSize = 40.sp)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Ничего не нашлось",
+                    color = KGColors.white,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Попробуй другое слово — например «скопировать» или «окна»",
+                    color = KGColors.dim,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            }
+        } else {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp)
+            ) {
+                results.forEachIndexed { i, hk ->
+                    Appear(i.coerceAtMost(10)) {
+                        PressCard(
+                            onClick = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                        ) {
                             Column(Modifier.padding(16.dp)) {
-                                Text(hk.title, color = KGColors.white, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                KeyCombo(hk.keys)
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    hk.title,
+                                    color = KGColors.white,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     hk.desc,
                                     color = KGColors.dim,
                                     fontSize = 13.sp,
-                                    lineHeight = 17.sp,
-                                    modifier = Modifier.padding(top = 4.dp)
+                                    lineHeight = 18.sp
                                 )
-                                Spacer(Modifier.height(12.dp))
-                                KeyCombo(hk.keys)
+                                Spacer(Modifier.height(8.dp))
+                                Text(hk.category, color = KGColors.amber, fontSize = 11.sp)
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
+                Text(KGRepo.LAYOUT_HINT, color = KGColors.dim, fontSize = 11.sp)
+                Spacer(Modifier.height(24.dp))
             }
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
