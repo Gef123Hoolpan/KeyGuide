@@ -106,7 +106,7 @@ fun SymbolsScreen(
 fun SymbolDetail(symbol: SymbolItem, onBack: () -> Unit) {
     var showKeyboard by remember { mutableStateOf(false) }
     if (showKeyboard) {
-        Keyboard3D(keys = extractKeySequence(symbol.steps), onBack = { showKeyboard = false })
+        Keyboard3D(steps = symbol.steps, onBack = { showKeyboard = false })
         return
     }
 
