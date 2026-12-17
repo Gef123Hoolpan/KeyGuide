@@ -1,7 +1,7 @@
 name: Build APK
 
 concurrency:
-  group: keyguide-build-${{ github.ref }}
+  group: keyguide-build-${{ github.sha }}
   cancel-in-progress: true
 
 on:
@@ -12,6 +12,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
