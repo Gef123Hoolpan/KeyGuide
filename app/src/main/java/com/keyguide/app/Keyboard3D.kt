@@ -417,7 +417,7 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
                         BoardKey(
                             key, actions, phase, demoIndex, practiceIndex,
                             pressedKeys, heldKeys, flashGreen, flashRed, onKey,
-                            Modifier.weight(weight).height(36.dp)
+                            Modifier.weight(weight).height(43.dp)
                         )
                     }
                 }
@@ -433,12 +433,12 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
                             repeat(3) { index ->
                                 val key = rowKeys.getOrNull(index)
                                 if (key == null) {
-                                    Spacer(Modifier.weight(1f).height(36.dp))
+                                    Spacer(Modifier.weight(1f).height(43.dp))
                                 } else {
                                     BoardKey(
                                         key, actions, phase, demoIndex, practiceIndex,
                                         pressedKeys, heldKeys, flashGreen, flashRed, onKey,
-                                        Modifier.weight(1f).height(36.dp)
+                                        Modifier.weight(1f).height(43.dp)
                                     )
                                 }
                             }
@@ -451,12 +451,12 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
                             repeat(4) { index ->
                                 val key = rowKeys.getOrNull(index)
                                 if (key == null) {
-                                    Spacer(Modifier.weight(1f).height(36.dp))
+                                    Spacer(Modifier.weight(1f).height(43.dp))
                                 } else {
                                     BoardKey(
                                         key, actions, phase, demoIndex, practiceIndex,
                                         pressedKeys, heldKeys, flashGreen, flashRed, onKey,
-                                        Modifier.weight(1f).height(36.dp)
+                                        Modifier.weight(1f).height(43.dp)
                                     )
                                 }
                             }
