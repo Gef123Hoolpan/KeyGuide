@@ -33,7 +33,7 @@ fun HomeScreen(
     ) {
         Appear(0) {
             Column {
-                Text("КлавиГид", color = KGColors.white, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("КлавГид", color = KGColors.white, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Text(
                     "Как набрать ₽, © и что нажать, чтобы скопировать",
                     color = KGColors.dim,

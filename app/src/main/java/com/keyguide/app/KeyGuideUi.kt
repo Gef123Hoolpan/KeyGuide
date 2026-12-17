@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,22 +34,23 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 object KGColors {
-    val bg = Color(0xFF0E0E15)
-    val card = Color(0xFF1A1A24)
-    val cardLight = Color(0xFF24242F)
-    val accent = Color(0xFF7C5CFF)
-    val accentSoft = Color(0xFF2B2244)
-    val amber = Color(0xFFFFB84D)
-    val white = Color(0xFFFFFFFF)
-    val dim = Color(0xFF9E9EAB)
-    val keyTop = Color(0xFF3D3D4C)
-    val keyFront = Color(0xFF26262F)
-    val keyTopLit = Color(0xFF9C82FF)
-    val keyFrontLit = Color(0xFF5D45D6)
-    val keyTopHold = Color(0xFFFFCE7E)
-    val keyFrontHold = Color(0xFFC98A28)
-    val keyTopDim = Color(0xFF2A2A36)
-    val keyFrontDim = Color(0xFF1D1D26)
+    // Спокойная графитовая палитра с мягкими лавандово-голубыми акцентами.
+    val bg = Color(0xFF0B0E14)
+    val card = Color(0xFF151B24)
+    val cardLight = Color(0xFF1D2531)
+    val accent = Color(0xFF9B91FF)
+    val accentSoft = Color(0xFF292840)
+    val amber = Color(0xFF9CCBFF)
+    val white = Color(0xFFF3F5FA)
+    val dim = Color(0xFFA0A9B8)
+    val keyTop = Color(0xFF465365)
+    val keyFront = Color(0xFF27313E)
+    val keyTopLit = Color(0xFFB4A9FF)
+    val keyFrontLit = Color(0xFF6559B2)
+    val keyTopHold = Color(0xFFB2D7FF)
+    val keyFrontHold = Color(0xFF537FA8)
+    val keyTopDim = Color(0xFF303A48)
+    val keyFrontDim = Color(0xFF202833)
 }
 
 enum class KeyTone { Normal, Lit, Hold, Dim }
@@ -183,6 +185,7 @@ fun SearchBar(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(KGColors.cardLight)
+            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -251,6 +254,7 @@ fun PressCard(
         modifier
             .clip(RoundedCornerShape(20.dp))
             .background(color)
+            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(20.dp))
             .then(
                 if (onClick != null) {
                     Modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick)

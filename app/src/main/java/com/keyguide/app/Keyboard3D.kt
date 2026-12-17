@@ -8,14 +8,17 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -65,21 +70,36 @@ private val WORD_KEYS: Map<String, String> = mapOf(
     "tab" to "TAB", "таб" to "TAB",
     "esc" to "ESC", "эск" to "ESC",
     "caps" to "CAPS", "capslock" to "CAPS", "капс" to "CAPS",
-    "fn" to "FN", "num" to "NUM"
+    "fn" to "FN", "num" to "NUM",
+    "backspace" to "BACKSPACE", "delete" to "DELETE", "del" to "DELETE",
+    "insert" to "INSERT", "home" to "HOME", "end" to "END",
+    "pageup" to "PAGEUP", "pagedown" to "PAGEDOWN",
+    "вверх" to "UP", "вниз" to "DOWN", "влево" to "LEFT", "вправо" to "RIGHT"
 )
 
 private val KEY_LABELS: Map<String, String> = mapOf(
     "CTRL" to "Ctrl", "ALT" to "Alt", "SHIFT" to "Shift",
     "SPACE" to "Space", "ENTER" to "Enter", "WIN" to "Win",
-    "TAB" to "Tab", "ESC" to "Esc", "CAPS" to "Caps", "FN" to "Fn", "NUM" to "Num"
+    "TAB" to "Tab", "ESC" to "Esc", "CAPS" to "Caps", "FN" to "Fn", "NUM" to "NumLock",
+    "BACKSPACE" to "Bksp", "DELETE" to "Del", "INSERT" to "Ins",
+    "HOME" to "Home", "END" to "End", "PAGEUP" to "PgUp", "PAGEDOWN" to "PgDn",
+    "PRTSC" to "PrtSc", "SCROLL" to "ScrLk", "PAUSE" to "Pause",
+    "NUMDIV" to "/", "NUMMUL" to "*", "NUMSUB" to "-", "NUMADD" to "+",
+    "NUMENTER" to "Enter", "NUMDOT" to ".", "ALTGR" to "AltGr", "MENU" to "Menu",
+    "SHIFT_R" to "Shift", "CTRL_R" to "Ctrl", "UP" to "↑", "DOWN" to "↓",
+    "LEFT" to "←", "RIGHT" to "→",
+    "NUM7" to "7", "NUM8" to "8", "NUM9" to "9", "NUM4" to "4",
+    "NUM5" to "5", "NUM6" to "6", "NUM1" to "1", "NUM2" to "2", "NUM3" to "3", "NUM0" to "0"
 )
 
+// Полная раскладка: F-ряд, основной блок, навигация, стрелки и NumPad.
 private val KEY_ROWS: List<List<String>> = listOf(
-    listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-    listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"),
-    listOf("A", "S", "D", "F", "G", "H", "J", "K", "L"),
-    listOf("Z", "X", "C", "V", "B", "N", "M"),
-    listOf("CTRL", "ALT", "SHIFT", "SPACE", "ENTER")
+    listOf("ESC", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "PRTSC", "SCROLL", "PAUSE"),
+    listOf("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BACKSPACE", "GAP", "INSERT", "HOME", "PAGEUP", "GAP", "NUM", "NUMDIV", "NUMMUL", "NUMSUB"),
+    listOf("TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\", "GAP", "DELETE", "END", "PAGEDOWN", "GAP", "NUM7", "NUM8", "NUM9", "NUMADD"),
+    listOf("CAPS", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "ENTER", "GAP", "NUM4", "NUM5", "NUM6", "NUMADD"),
+    listOf("SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SHIFT_R", "GAP", "UP", "GAP", "NUM1", "NUM2", "NUM3", "NUMENTER"),
+    listOf("CTRL", "WIN", "ALT", "SPACE", "ALTGR", "MENU", "CTRL_R", "GAP", "LEFT", "DOWN", "RIGHT", "GAP", "NUM0", "NUMDOT")
 )
 
 private val TROUBLE: List<String> = listOf(
@@ -91,45 +111,29 @@ private val TROUBLE: List<String> = listOf(
     "Проверь, что не зажат Caps Lock и что ничто не мешает другим клавишам на клавиатуре."
 )
 
-fun extractKeySequence(steps: Any?): List<String> {
-    val lines: List<String> = when (steps) {
-        null -> emptyList()
-        is List<*> -> steps.map { it.toString() }
-        is Array<*> -> steps.map { it.toString() }
-        else -> listOf(steps.toString())
-    }
+fun extractKeySequence(steps: List<KeyStep>): List<String> {
     val result = mutableListOf<String>()
-    for (line in lines) {
-        val code = Regex("\\d{4}").find(line)
-        if (code != null) {
-            for (ch in code.value) result.add(ch.toString())
+    for (step in steps) {
+        val label = step.label.trim()
+        // Alt-коды и Unicode-коды Word вводятся посимвольно.
+        if (Regex("[0-9A-Fa-f]{4}").matches(label)) {
+            label.forEach { result.add(it.toString().uppercase(Locale.ROOT)) }
             continue
         }
-        for (m in Regex("[A-Za-zА-Яа-яЁё0-9]+").findAll(line)) {
-            val t = m.value.lowercase(Locale.ROOT)
-            val word = WORD_KEYS[t]
-            if (word != null) {
-                result.add(word)
-                continue
-            }
-            if (t.length == 1) {
-                val c = t[0]
-                if (c in '0'..'9') {
-                    result.add(c.toString())
-                    continue
-                }
-                val rus = RUS_TO_LAT[t]
-                if (rus != null) {
-                    result.add(rus)
-                    continue
-                }
-                if (c in 'a'..'z') {
-                    result.add(t.uppercase(Locale.ROOT))
-                }
-            }
+        val key = when (label.lowercase(Locale.ROOT)) {
+            "num", "numlock" -> "NUM"
+            "alt" -> "ALT"
+            "shift" -> "SHIFT"
+            "ctrl", "control" -> "CTRL"
+            "x" -> "X"
+            "space", "пробел" -> "SPACE"
+            "enter" -> "ENTER"
+            else -> label.uppercase(Locale.ROOT)
         }
+        result.add(key)
     }
-    return result.distinct()
+    // Не удаляем повторы: например, Alt+0017 требует нажать обе единицы.
+    return result
 }
 
 private fun vibrate(context: Context) {
@@ -235,6 +239,15 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
             modifier = Modifier.padding(top = 14.dp)
         )
 
+        if (keys == listOf("SHIFT", "2")) {
+            Text(
+                "Сначала включи английский язык: нажми Win + Пробел и выбери ENG. Потом зажми Shift и нажми 2.",
+                color = KGColors.amber,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
         if (flashRed != null) {
             Text(
                 "Не та клавиша — жди синюю подсветку и жми её",
@@ -246,14 +259,30 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
 
         Spacer(Modifier.height(14.dp))
 
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF171A21))
+                .background(Brush.verticalGradient(listOf(Color(0xFF202A37), Color(0xFF101720))))
                 .padding(8.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Масштабируем всю клавиатуру целиком под ширину телефона, не обрезая блоки.
+            val keyboardScale = (maxWidth / 1120.dp).coerceAtMost(1f)
+            Box(
+                Modifier
+                    .width(1120.dp * keyboardScale)
+                    .height(306.dp * keyboardScale)
+            ) {
+                Column(
+                    Modifier
+                        .width(1120.dp)
+                        .graphicsLayer(
+                            scaleX = keyboardScale,
+                            scaleY = keyboardScale,
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                 KEY_ROWS.forEach { rowKeys ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -261,26 +290,33 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
                     ) {
                         rowKeys.forEach { k ->
                             val w = when (k) {
-                                "SPACE" -> 2.4f
-                                "SHIFT" -> 1.4f
-                                "CTRL", "ENTER" -> 1.3f
+                                "SPACE" -> 4.0f
+                                "SHIFT", "SHIFT_R" -> 1.7f
+                                "CTRL", "CTRL_R", "ENTER", "BACKSPACE", "DELETE" -> 1.35f
+                                "TAB", "CAPS" -> 1.5f
+                                "GAP" -> 0.35f
                                 else -> 1f
                             }
-                            val target = (phase == 0 && demoIndex < keys.size && keys[demoIndex] == k) ||
-                                (phase == 1 && practiceIndex < keys.size && keys[practiceIndex] == k)
-                            Key3D(
-                                modifier = Modifier.weight(w),
-                                keyId = k,
-                                highlight = target,
-                                pressed = pressedKey == k,
-                                green = flashGreen == k,
-                                red = flashRed == k,
-                                enabled = phase == 1,
-                                onClick = { onKey(k) }
-                            )
+                            if (k == "GAP") {
+                                Spacer(Modifier.weight(w).height(45.dp))
+                            } else {
+                                val target = (phase == 0 && demoIndex < keys.size && keys[demoIndex] == k) ||
+                                    (phase == 1 && practiceIndex < keys.size && keys[practiceIndex] == k)
+                                Key3D(
+                                    modifier = Modifier.weight(w),
+                                    keyId = k,
+                                    highlight = target,
+                                    pressed = pressedKey == k,
+                                    green = flashGreen == k,
+                                    red = flashRed == k,
+                                    enabled = phase == 1,
+                                    onClick = { onKey(k) }
+                                )
+                            }
                         }
                     }
                 }
+            }
             }
         }
 
