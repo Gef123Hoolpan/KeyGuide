@@ -63,7 +63,7 @@ fun KGApp() {
             when (s) {
                 "scanner" -> ScannerScreen(
                     onBack = { screen = "home" },
-                    onChar = { guideChar = it }
+                    onSymbol = { guideChar = it }
                 )
                 else -> HomeScreen(
                     onOpenScanner = { screen = "scanner" },
