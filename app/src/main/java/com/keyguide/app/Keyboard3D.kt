@@ -343,7 +343,9 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
                         .graphicsLayer(
                             scaleX = keyboardScale,
                             scaleY = keyboardScale,
-                            transformOrigin = TransformOrigin(0f, 0f)
+                            rotationX = 9f,
+                            cameraDistance = 1800f,
+                            transformOrigin = TransformOrigin(0.5f, 0.15f)
                         ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -486,7 +488,11 @@ private fun Key3D(
     Column(
         modifier
             .scale(scale)
-            .shadow(if (pressed) 2.dp else 8.dp, RoundedCornerShape(9.dp))
+            .shadow(if (pressed) 1.dp else 10.dp, RoundedCornerShape(9.dp))
+            .graphicsLayer {
+                translationY = if (pressed) 4.dp.toPx() else 0f
+                cameraDistance = 1400f
+            }
             .clip(RoundedCornerShape(9.dp))
             .background(if (held) Color(0xFF345D82) else Color(0xFF171E29))
             .clickable(enabled = enabled) { onClick() }

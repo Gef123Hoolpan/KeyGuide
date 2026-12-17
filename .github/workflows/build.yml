@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [ main, visual-refresh ]
+    branches: [ main, visual-refresh, keyguide-rebuild ]
   workflow_dispatch:
 
 jobs:
