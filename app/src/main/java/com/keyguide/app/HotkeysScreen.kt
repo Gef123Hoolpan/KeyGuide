@@ -549,16 +549,8 @@ fun HotkeysScreen(
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
-                            if (hk.keywords.isNotEmpty()) {
-                                Text(
-                                    hk.keywords.joinToString(" · "),
-                                    color = KGColors.dim,
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.padding(top = 6.dp)
-                                )
-                            }
                             Text(
-                                "Нажми — покажу на 3D-клавиатуре",
+                                "Нажми, чтобы посмотреть порядок клавиш",
                                 color = HKAccent,
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(top = 6.dp)

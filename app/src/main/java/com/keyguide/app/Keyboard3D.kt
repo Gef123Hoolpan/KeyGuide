@@ -335,29 +335,46 @@ fun Keyboard3D(steps: List<KeyStep>, onBack: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 14.dp)
         )
+        val currentAction = when (phase) {
+            0 -> actions.getOrNull(demoIndex)
+            1 -> actions.getOrNull(practiceIndex)
+            else -> null
+        }
+        currentAction?.let { action ->
+            val shownKey = KEY_LABELS[action.label] ?: action.label
+            Text(
+                if (action.hold) "Зажми и держи: $shownKey" else "Следующее нажатие: $shownKey",
+                color = KGColors.accent,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 5.dp)
+            )
+        }
 
         val needsEnglish = steps.any { it.note.contains("английской", ignoreCase = true) }
         val needsRussian = steps.any { it.note.contains("русской", ignoreCase = true) }
-        if (needsEnglish || needsRussian) {
-            PressCard(
-                onClick = null,
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                color = KGColors.accentSoft
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        if (needsEnglish) "РАСКЛАДКА: EN — АНГЛИЙСКАЯ" else "РАСКЛАДКА: RU — РУССКАЯ",
-                        color = KGColors.white,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Переключить на компьютере: нажми Win + Пробел и выбери нужный язык.",
-                        color = KGColors.amber,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
+        PressCard(
+            onClick = null,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            color = KGColors.accentSoft
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(
+                    when {
+                        needsEnglish -> "НУЖЕН АНГЛИЙСКИЙ ЯЗЫК · EN"
+                        needsRussian -> "НУЖЕН РУССКИЙ ЯЗЫК · RU"
+                        else -> "ПЕРЕКЛЮЧЕНИЕ ЯЗЫКА · RU / EN"
+                    },
+                    color = KGColors.white,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "На компьютере нажми Win + Пробел и выбери EN или RU. Подписи на клавишах показывают оба варианта.",
+                    color = KGColors.amber,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
 
