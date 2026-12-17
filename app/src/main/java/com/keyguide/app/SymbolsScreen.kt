@@ -1,7 +1,6 @@
 package com.keyguide.app
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,7 +8,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,84 +21,78 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun SymbolsScreen(onBack: () -> Unit) {
-    var query by remember { mutableStateOf("") }
-    val results = remember(query) { KGRepo.searchSymbols(query) }
+fun SymbolsScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    var selected by remember { mutableStateOf<SymbolItem?>(null) }
+    val sel = selected
+    if (sel != null) {
+        SymbolDetail(symbol = sel, onBack = { selected = null })
+        return
+    }
 
     Column(
         Modifier
             .fillMaxSize()
             .background(KGColors.bg)
-            .padding(horizontal = 16.dp)
+            .statusBarsPadding()
     ) {
-        Spacer(Modifier.height(16.dp))
-        TopRow("Символы", onBack)
-        Spacer(Modifier.height(14.dp))
-        Appear(0) {
-            SearchBar(
-                value = query,
-                onValueChange = { query = it },
-                hint = "Найди символ: собака, рубль, градус…"
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-
-        if (results.isEmpty()) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Appear(0) { TopRow("Символы", onBack) }
             Appear(1) {
-                Column(
-                    Modifier.fillMaxWidth().padding(top = 40.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("🤷", fontSize = 40.sp)
-                    Text(
-                        "Не нашёл такого. Попробуй другое слово —\nнапример «собака» или «рубль».",
-                        color = KGColors.dim,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        modifier = Modifier.padding(top = 12.dp)
-                    )
-                }
+                SearchBar(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    hint = "Например: собака",
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
+        }
+
+        val list = KGRepo.searchSymbols(query)
+        if (list.isEmpty()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Ничего не нашлось", color = KGColors.white, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Попробуй другое слово: «собака», «рубль», «стрелка»",
+                    color = KGColors.dim,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 32.dp)
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(results) { item ->
-                    Appear(if (query.isEmpty()) results.indexOf(item).coerceAtMost(8) else 0) {
-                        PressCard(onClick = null) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        Modifier
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(KGColors.accentSoft)
-                                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                                    ) {
-                                        Text(
-                                            item.char,
-                                            color = KGColors.white,
-                                            fontSize = 26.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                    Spacer(Modifier.width(14.dp))
+                items(list) { s ->
+                    PressCard(onClick = { selected = s }) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(14.dp)
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(KGColors.accentSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(s.char, color = KGColors.white, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(s.name, color = KGColors.white, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                if (s.keywords.isNotEmpty()) {
                                     Text(
-                                        item.name,
-                                        color = KGColors.white,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        s.keywords.take(3).joinToString(" · "),
+                                        color = KGColors.dim,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(top = 3.dp)
                                     )
                                 }
-                                Spacer(Modifier.height(12.dp))
-                                StepsRow(item.steps)
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    item.note,
-                                    color = KGColors.dim,
-                                    fontSize = 13.sp,
-                                    lineHeight = 18.sp
-                                )
                             }
                         }
                     }
@@ -112,40 +109,50 @@ fun SymbolDetail(symbol: SymbolItem, onBack: () -> Unit) {
             .fillMaxSize()
             .background(KGColors.bg)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+            .statusBarsPadding()
+            .padding(16.dp)
     ) {
-        Spacer(Modifier.height(16.dp))
         TopRow(symbol.name, onBack)
-        Spacer(Modifier.height(18.dp))
-        PressCard(onClick = null, color = KGColors.accentSoft) {
-            Column(
-                Modifier.fillMaxWidth().padding(vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(symbol.char, color = KGColors.white, fontSize = 64.sp, fontWeight = FontWeight.Bold)
-            }
+
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(KGColors.accentSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                symbol.char,
+                color = KGColors.white,
+                fontSize = 64.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(vertical = 24.dp)
+            )
         }
-        Spacer(Modifier.height(16.dp))
-        SectionHeader("Как набрать", "по шагам")
-        Spacer(Modifier.height(12.dp))
-        StepsRow(symbol.steps)
-        Spacer(Modifier.height(16.dp))
-        SectionHeader("Что это")
-        Spacer(Modifier.height(8.dp))
-        Text(symbol.note, color = KGColors.dim, fontSize = 14.sp, lineHeight = 20.sp)
-        Spacer(Modifier.height(20.dp))
-        PressCard(onClick = null, color = KGColors.card) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("💡", fontSize = 16.sp)
-                Spacer(Modifier.width(10.dp))
+
+        PressCard(onClick = null, modifier = Modifier.padding(top = 12.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Как набрать", color = KGColors.white, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                StepsRow(symbol.steps)
                 Text(
-                    KGRepo.LAYOUT_HINT,
-                    color = KGColors.amber,
+                    symbol.note,
+                    color = KGColors.dim,
                     fontSize = 13.sp,
-                    lineHeight = 18.sp
+                    modifier = Modifier.padding(top = 12.dp)
                 )
             }
         }
-        Spacer(Modifier.height(32.dp))
+
+        PressCard(onClick = null, modifier = Modifier.padding(top = 12.dp), color = KGColors.accentSoft) {
+            Text(
+                KGRepo.LAYOUT_HINT,
+                color = KGColors.amber,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(14.dp)
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
     }
 }
