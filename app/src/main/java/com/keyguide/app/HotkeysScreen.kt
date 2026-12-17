@@ -55,12 +55,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private val HKAccent = Color(0xFF7C5CFF)
+private val HKAccent = Color(0xFF9B91FF)
 private val HKOk = Color(0xFF3DDC84)
 private val HKBad = Color(0xFFFF5A6E)
-private val HKBg = Color(0xFF111116)
+private val HKBg = Color(0xFF0B0E14)
 private val HKKeyEdge = Color(0xFF14141C)
-private val HKDim = Color(0xFF9E9EAB)
+private val HKDim = Color(0xFFA0A9B8)
 private val HKWhite = Color(0xFFFFFFFF)
 
 private val HKModifiers = setOf("CTRL", "SHIFT", "ALT", "WIN")
@@ -194,8 +194,8 @@ private fun HKKey3D(
     val faceTop: Color
     val faceBottom: Color
     when (state) {
-        HKKeyState.Idle -> { faceTop = Color(0xFF3A3A4A); faceBottom = Color(0xFF24242E) }
-        HKKeyState.Next -> { faceTop = HKAccent; faceBottom = HKAccent.copy(alpha = 0.6f) }
+        HKKeyState.Idle -> { faceTop = Color(0xFF526176); faceBottom = Color(0xFF273341) }
+        HKKeyState.Next -> { faceTop = Color(0xFFB4A9FF); faceBottom = Color(0xFF6258A8) }
         HKKeyState.Held, HKKeyState.Good -> { faceTop = HKOk; faceBottom = Color(0xFF1F9E5C) }
         HKKeyState.Bad -> { faceTop = HKBad; faceBottom = Color(0xFFB3273A) }
     }
