@@ -464,12 +464,16 @@ fun HotkeysScreen(
     onQueryChange: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
     var category by remember { mutableStateOf("Все") }
-    var board by remember { mutableStateOf<HKBoardReq?>(null) }
+    var showKeyboard by remember { mutableStateOf<HotkeyItem?>(null) }
 
-    board?.let { req ->
-        HKTrainer(req = req, onClose = { board = null })
+    showKeyboard?.let { hk ->
+        Keyboard3D(
+            keys = hk.keys,
+            layout = hk.layout,
+            title = hk.title,
+            onBack = { showKeyboard = null }
+        )
         return
     }
 
@@ -522,14 +526,7 @@ fun HotkeysScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(list) { hk ->
-                    PressCard(onClick = {
-                        val req = hkBuildSteps(hk.keys)
-                        if (req != null) {
-                            board = req
-                        } else {
-                            Toast.makeText(context, "Эту комбинацию пока не показать на клавиатуре", Toast.LENGTH_SHORT).show()
-                        }
-                    }) {
+                    PressCard(onClick = { showKeyboard = hk }) {
                         Column(Modifier.padding(14.dp)) {
                             KeyCombo(hk.keys)
                             Text(
@@ -553,6 +550,16 @@ fun HotkeysScreen(
                                     modifier = Modifier.padding(top = 6.dp)
                                 )
                             }
+                            Text(
+                                "Раскладка: ${hk.layout}",
+                                color = when (hk.layout) {
+                                    "Английская" -> KGColors.accent
+                                    "Русская" -> KGColors.amber
+                                    else -> KGColors.dim
+                                },
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
                             Text(
                                 "Нажми — покажу на 3D-клавиатуре",
                                 color = HKAccent,

@@ -106,7 +106,12 @@ fun SymbolsScreen(
 fun SymbolDetail(symbol: SymbolItem, onBack: () -> Unit) {
     var showKeyboard by remember { mutableStateOf(false) }
     if (showKeyboard) {
-        Keyboard3D(keys = extractKeySequence(symbol.steps), onBack = { showKeyboard = false })
+        Keyboard3D(
+            keys = extractKeySequence(symbol.steps),
+            layout = symbol.layout,
+            title = symbol.name,
+            onBack = { showKeyboard = false }
+        )
         return
     }
 
@@ -119,6 +124,8 @@ fun SymbolDetail(symbol: SymbolItem, onBack: () -> Unit) {
             .padding(16.dp)
     ) {
         TopRow(symbol.name, onBack)
+
+        LayoutHintChip(layout = symbol.layout, onClick = { showKeyboard = true })
 
         Box(
             Modifier
