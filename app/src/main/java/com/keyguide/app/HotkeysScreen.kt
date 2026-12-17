@@ -2,16 +2,10 @@ package com.keyguide.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,45 +29,75 @@ fun HotkeysScreen(
         Modifier
             .fillMaxSize()
             .background(KGColors.bg)
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .statusBarsPadding()
     ) {
-        TopRow("Горячие клавиши", onBack = onBack)
-        Spacer(Modifier.height(14.dp))
-        SearchBar(value = query, onValueChange = onQueryChange, hint = "Найди: скопировать, скриншот, фильтр…")
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            KGRepo.categories.forEach { c ->
-                Chip(text = c, selected = category == c, onClick = { category = c })
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        val found = KGRepo.searchHotkeys(query, category)
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            if (found.isEmpty()) {
-                Text(
-                    "Пусто. Попробуй другое слово или выбери другой раздел.",
-                    color = KGColors.dim, fontSize = 14.sp
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Appear(0) { TopRow("Горячие клавиши", onBack) }
+            Appear(1) {
+                SearchBar(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    hint = "Например: скриншот",
+                    modifier = Modifier.padding(top = 12.dp)
                 )
             }
-            found.forEachIndexed { i, h ->
-                Appear(i.coerceAtMost(8)) {
-                    PressCard(onClick = null, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Appear(2) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    KGRepo.categories.forEach { c ->
+                        Chip(text = c, selected = c == category, onClick = { category = c })
+                    }
+                }
+            }
+        }
+
+        val list = KGRepo.searchHotkeys(query, category)
+        if (list.isEmpty()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Ничего не нашлось", color = KGColors.white, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Попробуй другое слово: «скриншот», «копировать», «папка»",
+                    color = KGColors.dim,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(list) { hk ->
+                    PressCard(onClick = null) {
                         Column(Modifier.padding(14.dp)) {
-                            KeyCombo(h.keys)
+                            KeyCombo(hk.keys)
                             Text(
-                                h.title,
-                                color = KGColors.white, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(top = 8.dp)
+                                hk.title,
+                                color = KGColors.white,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 10.dp)
                             )
                             Text(
-                                h.desc,
-                                color = KGColors.dim, fontSize = 13.sp, lineHeight = 18.sp,
-                                modifier = Modifier.padding(top = 3.dp)
+                                hk.desc,
+                                color = KGColors.dim,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 4.dp)
                             )
+                            if (hk.keywords.isNotEmpty()) {
+                                Text(
+                                    hk.keywords.joinToString(" · "),
+                                    color = KGColors.dim,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
+                            }
                         }
                     }
                 }
