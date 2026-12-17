@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -169,7 +170,7 @@ fun KeyCombo(keys: List<String>, modifier: Modifier = Modifier) {
     }
 }
 
-/** Поле поиска с плавной рамкой, кнопкой очистки и подсказкой. */
+/** Поле поиска с подсказкой, курсором-фитилём и кнопкой очистки. */
 @Composable
 fun SearchBar(
     value: String,
