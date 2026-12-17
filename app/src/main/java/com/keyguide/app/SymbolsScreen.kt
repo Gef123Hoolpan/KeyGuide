@@ -104,6 +104,12 @@ fun SymbolsScreen(
 
 @Composable
 fun SymbolDetail(symbol: SymbolItem, onBack: () -> Unit) {
+    var showKeyboard by remember { mutableStateOf(false) }
+    if (showKeyboard) {
+        Keyboard3D(keys = extractKeySequence(symbol.steps), onBack = { showKeyboard = false })
+        return
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -131,7 +137,7 @@ fun SymbolDetail(symbol: SymbolItem, onBack: () -> Unit) {
             )
         }
 
-        PressCard(onClick = null, modifier = Modifier.padding(top = 12.dp)) {
+        PressCard(onClick = { showKeyboard = true }, modifier = Modifier.padding(top = 12.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Text("Как набрать", color = KGColors.white, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 StepsRow(symbol.steps)
@@ -140,6 +146,13 @@ fun SymbolDetail(symbol: SymbolItem, onBack: () -> Unit) {
                     color = KGColors.dim,
                     fontSize = 13.sp,
                     modifier = Modifier.padding(top = 12.dp)
+                )
+                Text(
+                    "Нажми — покажу на 3D-клавиатуре, что и в каком порядке жать",
+                    color = KGColors.amber,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 10.dp)
                 )
             }
         }
