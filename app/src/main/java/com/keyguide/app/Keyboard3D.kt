@@ -65,21 +65,36 @@ private val WORD_KEYS: Map<String, String> = mapOf(
     "tab" to "TAB", "таб" to "TAB",
     "esc" to "ESC", "эск" to "ESC",
     "caps" to "CAPS", "capslock" to "CAPS", "капс" to "CAPS",
-    "fn" to "FN", "num" to "NUM"
+    "fn" to "FN", "num" to "NUM",
+    "backspace" to "BACKSPACE", "delete" to "DELETE", "del" to "DELETE",
+    "insert" to "INSERT", "home" to "HOME", "end" to "END",
+    "pageup" to "PAGEUP", "pagedown" to "PAGEDOWN",
+    "вверх" to "UP", "вниз" to "DOWN", "влево" to "LEFT", "вправо" to "RIGHT"
 )
 
 private val KEY_LABELS: Map<String, String> = mapOf(
     "CTRL" to "Ctrl", "ALT" to "Alt", "SHIFT" to "Shift",
     "SPACE" to "Space", "ENTER" to "Enter", "WIN" to "Win",
-    "TAB" to "Tab", "ESC" to "Esc", "CAPS" to "Caps", "FN" to "Fn", "NUM" to "Num"
+    "TAB" to "Tab", "ESC" to "Esc", "CAPS" to "Caps", "FN" to "Fn", "NUM" to "Num",
+    "BACKSPACE" to "Bksp", "DELETE" to "Del", "INSERT" to "Ins",
+    "HOME" to "Home", "END" to "End", "PAGEUP" to "PgUp", "PAGEDOWN" to "PgDn",
+    "PRTSC" to "PrtSc", "SCROLL" to "ScrLk", "PAUSE" to "Pause",
+    "NUMDIV" to "/", "NUMMUL" to "*", "NUMSUB" to "-", "NUMADD" to "+",
+    "NUMENTER" to "Enter", "NUMDOT" to ".", "ALTGR" to "AltGr", "MENU" to "Menu",
+    "SHIFT_R" to "Shift", "CTRL_R" to "Ctrl", "UP" to "↑", "DOWN" to "↓",
+    "LEFT" to "←", "RIGHT" to "→",
+    "NUM7" to "7", "NUM8" to "8", "NUM9" to "9", "NUM4" to "4",
+    "NUM5" to "5", "NUM6" to "6", "NUM1" to "1", "NUM2" to "2", "NUM3" to "3", "NUM0" to "0"
 )
 
+// Полная раскладка: F-ряд, основной блок, навигация, стрелки и NumPad.
 private val KEY_ROWS: List<List<String>> = listOf(
-    listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
-    listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"),
-    listOf("A", "S", "D", "F", "G", "H", "J", "K", "L"),
-    listOf("Z", "X", "C", "V", "B", "N", "M"),
-    listOf("CTRL", "ALT", "SHIFT", "SPACE", "ENTER")
+    listOf("ESC", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "PRTSC", "SCROLL", "PAUSE"),
+    listOf("`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BACKSPACE", "INSERT", "HOME", "PAGEUP", "NUM", "NUMDIV", "NUMMUL", "NUMSUB"),
+    listOf("TAB", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\", "DELETE", "END", "PAGEDOWN", "NUM7", "NUM8", "NUM9", "NUMADD"),
+    listOf("CAPS", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "ENTER", "NUM4", "NUM5", "NUM6", "NUMADD"),
+    listOf("SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "SHIFT_R", "UP", "NUM1", "NUM2", "NUM3", "NUMENTER"),
+    listOf("CTRL", "WIN", "ALT", "SPACE", "ALTGR", "MENU", "CTRL_R", "LEFT", "DOWN", "RIGHT", "NUM0", "NUMDOT")
 )
 
 private val TROUBLE: List<String> = listOf(
@@ -250,10 +265,13 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF171A21))
+                .background(Brush.verticalGradient(listOf(Color(0xFF202A37), Color(0xFF101720))))
                 .padding(8.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                Modifier.horizontalScroll(rememberScrollState()).width(1120.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 KEY_ROWS.forEach { rowKeys ->
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -263,7 +281,9 @@ fun Keyboard3D(keys: List<String>, onBack: () -> Unit) {
                             val w = when (k) {
                                 "SPACE" -> 2.4f
                                 "SHIFT" -> 1.4f
-                                "CTRL", "ENTER" -> 1.3f
+                                "CTRL", "ENTER", "BACKSPACE", "DELETE", "SHIFT_R", "CTRL_R" -> 1.3f
+                                "TAB", "CAPS", "SHIFT" -> 1.5f
+                                "SPACE" -> 3.8f
                                 else -> 1f
                             }
                             val target = (phase == 0 && demoIndex < keys.size && keys[demoIndex] == k) ||
