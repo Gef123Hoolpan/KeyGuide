@@ -39,10 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Center
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -536,7 +536,7 @@ private fun Key3DTile(
                         .fillMaxSize()
                         .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                         .background(Brush.radialGradient(
-                            center = androidx.compose.ui.graphics.Center(0.5f, 0.3f),
+                            center = Offset(0.5f, 0.3f),
                             radius = 0.8f,
                             colors = listOf(
                                 Color.White.copy(alpha = 0.25f),
