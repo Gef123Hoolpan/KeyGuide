@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.sp
 fun HomeScreen(
     query: String,
     onQueryChange: (String) -> Unit,
-    onOpenSymbols: (SymbolItem? = null) -> Unit,
-    onOpenHotkeys: (HotkeyItem? = null) -> Unit,
+    onOpenSymbols: (SymbolItem?) -> Unit,
+    onOpenHotkeys: (HotkeyItem?) -> Unit,
     onOpenScanner: () -> Unit
 ) {
     Column(

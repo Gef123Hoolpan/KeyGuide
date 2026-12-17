@@ -27,11 +27,11 @@ fun KGApp() {
         KGScreen.Home -> HomeScreen(
             query = query,
             onQueryChange = { query = it },
-            onOpenSymbols = { symbol ->
+            onOpenSymbols = { symbol: SymbolItem? ->
                 selectedSymbol = symbol
                 screen = KGScreen.Symbols
             },
-            onOpenHotkeys = { hotkey ->
+            onOpenHotkeys = { hotkey: HotkeyItem? ->
                 selectedHotkey = hotkey
                 screen = KGScreen.Hotkeys
             },
