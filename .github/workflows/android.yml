@@ -56,14 +56,17 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
       
+      - name: Fix gradlew line endings
+        run: sed -i 's/\r$//' gradlew
+      
       - name: Show Gradle version
-        run: ./gradlew --version
+        run: bash gradlew --version
       
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace --info
-      - name: Debug KAPT (if build fails)
+        run: bash gradlew assembleDebug --no-daemon --stacktrace --info
+      - name: Debug KSP (if build fails)
         if: failure()
-        run: ./gradlew :app:kaptGenerateStubsDebugKotlin --no-daemon --stacktrace --debug 2>&1 | tail -300
+        run: bash gradlew :app:kspDebugKotlin --no-daemon --stacktrace --debug 2>&1 | tail -300
       
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -97,11 +100,14 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
       
+      - name: Fix gradlew line endings
+        run: sed -i 's/\r$//' gradlew
+      
       - name: Run Lint
-        run: ./gradlew lintDebug --no-daemon --stacktrace --info
+        run: bash gradlew lintDebug --no-daemon --stacktrace --info
       
       - name: Run Detekt (if configured)
-        run: ./gradlew detekt --no-daemon || echo "Detekt not configured, skipping"
+        run: bash gradlew detekt --no-daemon || echo "Detekt not configured, skipping"
 
   test:
     name: Unit Tests
@@ -128,8 +134,11 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
       
+      - name: Fix gradlew line endings
+        run: sed -i 's/\r$//' gradlew
+      
       - name: Run Unit Tests
-        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace --info
+        run: bash gradlew testDebugUnitTest --no-daemon --stacktrace --info
 
   release:
     name: Build Release APK
@@ -162,8 +171,11 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
       
+      - name: Fix gradlew line endings
+        run: sed -i 's/\r$//' gradlew
+      
       - name: Build Release APK
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        run: bash gradlew assembleRelease --no-daemon --stacktrace
       
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
