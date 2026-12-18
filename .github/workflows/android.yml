@@ -61,6 +61,9 @@ jobs:
       
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace --info
+      - name: Debug KAPT (if build fails)
+        if: failure()
+        run: ./gradlew :app:kaptGenerateStubsDebugKotlin --no-daemon --stacktrace --info 2>&1 | tail -200
       
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -95,7 +98,7 @@ jobs:
         run: chmod +x gradlew
       
       - name: Run Lint
-        run: ./gradlew lintDebug --no-daemon
+        run: ./gradlew lintDebug --no-daemon --stacktrace --info
       
       - name: Run Detekt (if configured)
         run: ./gradlew detekt --no-daemon || echo "Detekt not configured, skipping"
@@ -126,7 +129,7 @@ jobs:
         run: chmod +x gradlew
       
       - name: Run Unit Tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace --info
 
   release:
     name: Build Release APK
