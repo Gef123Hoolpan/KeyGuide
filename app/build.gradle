@@ -98,19 +98,19 @@ dependencies {
     // ML Kit Text Recognition
     implementation 'com.google.mlkit:text-recognition:16.0.1'
 
-    // Filament 3D Engine - use 1.55.0 from Google Maven (requires google() repository)
-    implementation 'com.google.android.filament:filament-android:1.55.0'
-    implementation 'com.google.android.filament:gltfio-android:1.55.0'
-    implementation 'com.google.android.filament:filament-utils-android:1.55.0'
-    implementation 'com.google.android.filament:materials:1.55.0'
+    // Filament 3D Engine - 1.45.0 is in Maven Central
+    implementation 'com.google.android.filament:filament-android:1.45.0'
+    implementation 'com.google.android.filament:gltfio-android:1.45.0'
+    implementation 'com.google.android.filament:filament-utils-android:1.45.0'
+    implementation 'com.google.android.filament:materials:1.45.0'
 
     // Sound (low latency via Media3)
     implementation 'androidx.media3:media3-exoplayer:1.4.1'
 
-    // Koin DI (lightweight)
-    implementation 'io.insert-koin:koin-android:3.5.6'
-    implementation 'io.insert-koin:koin-androidx-compose:3.5.6'
-    implementation 'io.insert-koin:koin-androidx-lifecycle:3.5.6'
+    // Koin DI - stable 3.4.3 with correct artifacts
+    implementation 'io.insert-koin:koin-android:3.4.3'
+    implementation 'io.insert-koin:koin-androidx-compose:3.4.3'
+    implementation 'io.insert-koin:koin-androidx-viewmodel:3.4.3'
 
     // Serialization
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3'
