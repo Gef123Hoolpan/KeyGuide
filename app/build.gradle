@@ -47,9 +47,16 @@ android {
         resources {
             excludes += '/META-INF/{AL2.0,LGPL2.1}'
         }
-        jniLibs {
-            pickFirsts += ['**/libfilament.so', '**/libfilamentjni.so', '**/libgltfio.so', '**/libutils.so']
-        }
+        pickFirsts += [
+            '**/libfilamentjni.so',
+            '**/libgltfio_jni.so',
+            '**/libutilsjni.so',
+            '**/libiblprefilterjni.so',
+            '**/libiblblurjni.so',
+            '**/libfilameshjni.so',
+            '**/libfilament-viewerjni.so',
+            '**/libbackendjni.so'
+        ]
     }
 }
 
