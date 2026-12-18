@@ -57,17 +57,21 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
       
-      - name: Fix gradlew line endings
-        run: sed -i 's/\r$//' gradlew
+      - name: Fix gradlew line endings (force LF)
+        run: |
+          tr -d '\r' < gradlew > gradlew.tmp && mv gradlew.tmp gradlew
+          chmod +x gradlew
+          # Verify shebang is correct
+          head -1 gradlew | od -c
       
       - name: Show Gradle version
-        run: bash gradlew --version
+        run: ./gradlew --version
       
       - name: Build Debug APK (with retry for Maven Central)
         run: |
           for i in 1 2 3; do
             echo "Build attempt $i of 3"
-            if bash gradlew assembleDebug --no-daemon --stacktrace --info; then
+            if ./gradlew assembleDebug --no-daemon --stacktrace --info; then
               echo "Build successful!"
               exit 0
             else
@@ -79,7 +83,7 @@ jobs:
           exit 1
       - name: Debug KSP (if build fails)
         if: failure()
-        run: bash gradlew :app:kspDebugKotlin --no-daemon --stacktrace --debug 2>&1 | tail -300
+        run: ./gradlew :app:kspDebugKotlin --no-daemon --stacktrace --debug 2>&1 | tail -300
       
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
@@ -113,14 +117,16 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
       
-      - name: Fix gradlew line endings
-        run: sed -i 's/\r$//' gradlew
+      - name: Fix gradlew line endings (force LF)
+        run: |
+          tr -d '\r' < gradlew > gradlew.tmp && mv gradlew.tmp gradlew
+          chmod +x gradlew
       
       - name: Run Lint (with retry)
         run: |
           for i in 1 2 3; do
             echo "Lint attempt $i of 3"
-            if bash gradlew lintDebug --no-daemon --stacktrace --info; then
+            if ./gradlew lintDebug --no-daemon --stacktrace --info; then
               echo "Lint successful!"
               exit 0
             else
@@ -132,7 +138,7 @@ jobs:
           exit 1
       
       - name: Run Detekt (if configured)
-        run: bash gradlew detekt --no-daemon || echo "Detekt not configured, skipping"
+        run: ./gradlew detekt --no-daemon || echo "Detekt not configured, skipping"
 
   test:
     name: Unit Tests
@@ -159,14 +165,16 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
       
-      - name: Fix gradlew line endings
-        run: sed -i 's/\r$//' gradlew
+      - name: Fix gradlew line endings (force LF)
+        run: |
+          tr -d '\r' < gradlew > gradlew.tmp && mv gradlew.tmp gradlew
+          chmod +x gradlew
       
       - name: Run Unit Tests (with retry)
         run: |
           for i in 1 2 3; do
             echo "Test attempt $i of 3"
-            if bash gradlew testDebugUnitTest --no-daemon --stacktrace --info; then
+            if ./gradlew testDebugUnitTest --no-daemon --stacktrace --info; then
               echo "Tests successful!"
               exit 0
             else
@@ -208,14 +216,16 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
       
-      - name: Fix gradlew line endings
-        run: sed -i 's/\r$//' gradlew
+      - name: Fix gradlew line endings (force LF)
+        run: |
+          tr -d '\r' < gradlew > gradlew.tmp && mv gradlew.tmp gradlew
+          chmod +x gradlew
       
       - name: Build Release APK (with retry)
         run: |
           for i in 1 2 3; do
             echo "Release build attempt $i of 3"
-            if bash gradlew assembleRelease --no-daemon --stacktrace; then
+            if ./gradlew assembleRelease --no-daemon --stacktrace; then
               echo "Release build successful!"
               exit 0
             else
