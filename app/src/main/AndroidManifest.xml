@@ -8,6 +8,7 @@
     </queries>
 
     <application
+        android:name=".KeyGuideApplication"
         android:label="КлавГид"
         android:allowBackup="true"
         android:supportsRtl="true"
