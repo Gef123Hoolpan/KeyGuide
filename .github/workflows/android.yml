@@ -63,7 +63,7 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon --stacktrace --info
       - name: Debug KAPT (if build fails)
         if: failure()
-        run: ./gradlew :app:kaptGenerateStubsDebugKotlin --no-daemon --stacktrace --info 2>&1 | tail -200
+        run: ./gradlew :app:kaptGenerateStubsDebugKotlin --no-daemon --stacktrace --debug 2>&1 | tail -300
       
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
