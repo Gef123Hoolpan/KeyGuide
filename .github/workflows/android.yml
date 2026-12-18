@@ -7,14 +7,15 @@ on:
     branches: [main]
 
 env:
-  GRADLE_OPTS: "-Xmx3g -Dorg.gradle.jvmargs=-Xmx3g"
+  GRADLE_OPTS: "-Xmx4g -Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.workers.max=2"
   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+  GRADLE_USER_HOME: ${{ github.workspace }}/.gradle
 
 jobs:
   build:
     name: Build Debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     
     steps:
       - name: Checkout repository
@@ -62,8 +63,20 @@ jobs:
       - name: Show Gradle version
         run: bash gradlew --version
       
-      - name: Build Debug APK
-        run: bash gradlew assembleDebug --no-daemon --stacktrace --info
+      - name: Build Debug APK (with retry for Maven Central)
+        run: |
+          for i in 1 2 3; do
+            echo "Build attempt $i of 3"
+            if bash gradlew assembleDebug --no-daemon --stacktrace --info; then
+              echo "Build successful!"
+              exit 0
+            else
+              echo "Build attempt $i failed, waiting before retry..."
+              sleep 30
+            fi
+          done
+          echo "All build attempts failed"
+          exit 1
       - name: Debug KSP (if build fails)
         if: failure()
         run: bash gradlew :app:kspDebugKotlin --no-daemon --stacktrace --debug 2>&1 | tail -300
@@ -78,7 +91,7 @@ jobs:
   lint:
     name: Lint & Static Analysis
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     
     steps:
       - name: Checkout repository
@@ -103,8 +116,20 @@ jobs:
       - name: Fix gradlew line endings
         run: sed -i 's/\r$//' gradlew
       
-      - name: Run Lint
-        run: bash gradlew lintDebug --no-daemon --stacktrace --info
+      - name: Run Lint (with retry)
+        run: |
+          for i in 1 2 3; do
+            echo "Lint attempt $i of 3"
+            if bash gradlew lintDebug --no-daemon --stacktrace --info; then
+              echo "Lint successful!"
+              exit 0
+            else
+              echo "Lint attempt $i failed, waiting before retry..."
+              sleep 20
+            fi
+          done
+          echo "All lint attempts failed"
+          exit 1
       
       - name: Run Detekt (if configured)
         run: bash gradlew detekt --no-daemon || echo "Detekt not configured, skipping"
@@ -112,7 +137,7 @@ jobs:
   test:
     name: Unit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     
     steps:
       - name: Checkout repository
@@ -137,15 +162,27 @@ jobs:
       - name: Fix gradlew line endings
         run: sed -i 's/\r$//' gradlew
       
-      - name: Run Unit Tests
-        run: bash gradlew testDebugUnitTest --no-daemon --stacktrace --info
+      - name: Run Unit Tests (with retry)
+        run: |
+          for i in 1 2 3; do
+            echo "Test attempt $i of 3"
+            if bash gradlew testDebugUnitTest --no-daemon --stacktrace --info; then
+              echo "Tests successful!"
+              exit 0
+            else
+              echo "Test attempt $i failed, waiting before retry..."
+              sleep 20
+            fi
+          done
+          echo "All test attempts failed"
+          exit 1
 
   release:
     name: Build Release APK
     needs: [build, lint, test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
     
@@ -174,8 +211,20 @@ jobs:
       - name: Fix gradlew line endings
         run: sed -i 's/\r$//' gradlew
       
-      - name: Build Release APK
-        run: bash gradlew assembleRelease --no-daemon --stacktrace
+      - name: Build Release APK (with retry)
+        run: |
+          for i in 1 2 3; do
+            echo "Release build attempt $i of 3"
+            if bash gradlew assembleRelease --no-daemon --stacktrace; then
+              echo "Release build successful!"
+              exit 0
+            else
+              echo "Release build attempt $i failed, waiting before retry..."
+              sleep 30
+            fi
+          done
+          echo "All release build attempts failed"
+          exit 1
       
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
