@@ -98,18 +98,13 @@ dependencies {
     // ML Kit Text Recognition
     implementation 'com.google.mlkit:text-recognition:16.0.1'
 
-    // Filament 3D Engine - 1.45.0 in Maven Central (materials removed, not essential)
+    // Filament 3D Engine - 1.45.0 in Maven Central (core 3 artifacts)
     implementation 'com.google.android.filament:filament-android:1.45.0'
     implementation 'com.google.android.filament:gltfio-android:1.45.0'
     implementation 'com.google.android.filament:filament-utils-android:1.45.0'
 
     // Sound (low latency via Media3)
     implementation 'androidx.media3:media3-exoplayer:1.4.1'
-
-    // Koin DI - 3.3.0 with correct artifact names in Maven Central
-    implementation 'io.insert-koin:koin-android:3.3.0'
-    implementation 'io.insert-koin:koin-androidx-compose:3.3.0'
-    implementation 'io.insert-koin:koin-androidx-viewmodel:3.3.0'
 
     // Serialization
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3'
