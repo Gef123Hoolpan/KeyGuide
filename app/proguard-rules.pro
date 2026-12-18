@@ -16,9 +16,7 @@
 -keep class kotlinx.coroutines.** { *; }
 -dontwarn kotlinx.coroutines.**
 
-# Koin
--keep class org.koin.** { *; }
--dontwarn org.koin.**
+
 
 # ML Kit
 -keep class com.google.mlkit.** { *; }
