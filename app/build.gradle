@@ -98,11 +98,11 @@ dependencies {
     // ML Kit Text Recognition
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     
-    // Filament 3D Engine (real 3D keyboard)
-    implementation 'com.google.android.filament:filament-android:1.55.0'
-    implementation 'com.google.android.filament:gltfio-android:1.55.0'
-    implementation 'com.google.android.filament:filament-utils-android:1.55.0'
-    implementation 'com.google.android.filament:materials:1.55.0'
+    // Filament 3D Engine (real 3D keyboard) - using 1.54.0 which is more stable
+    implementation 'com.google.android.filament:filament-android:1.54.0'
+    implementation 'com.google.android.filament:gltfio-android:1.54.0'
+    implementation 'com.google.android.filament:filament-utils-android:1.54.0'
+    implementation 'com.google.android.filament:materials:1.54.0'
     
     // Sound (low latency)
     implementation 'androidx.media3:media3-exoplayer:1.4.1'
